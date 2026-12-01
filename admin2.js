@@ -5,20 +5,19 @@ Object.assign(Admin,{
   const regs=[...new Set(rows.map(r=>r.region))];
   view(this.bar(t('dash'))+`<input type="date" value="${date}" onchange="Admin.dash(this.value)">
   <div class="sum"><div class="row"><span>${t('submitted')}</span><span>${rows.length-pend.length} / ${rows.length}</span></div>
-  <div class="row"><span>${t('allSales')}</span><span>${fmt(S(rows,'cash')+S(rows,'card'))}</span></div><div class="row"><span>${t('totExp')}</span><span>${fmt(S(rows,'exp'))}</span></div></div>
+  <div class="row"><span>${t('allSales')}</span><span>${fmt(S(rows,'cash')+S(rows,'card')+S(rows,'pickme'))}</span></div><div class="row"><span>${t('totExp')}</span><span>${fmt(S(rows,'exp'))}</span></div></div>
   ${pend.length?`<h2>${t('notSub')} (${pend.length})</h2>${pend.map(r=>`<div class="row"><span>${esc(r.name)}</span><span style="color:var(--mute)">${tr(r.region)}</span></div>`).join('')}`:''}
-  ${regs.map(g=>{const a=rows.filter(r=>r.region==g);return `<h2>${tr(g)}: ${fmt(S(a,'cash')+S(a,'card'))}</h2>${a.map(r=>`<div class="row"><span>${r.locked?'✓':'…'} ${esc(r.name)}</span><span>${fmt(Number(r.cash)+Number(r.card))}</span></div>`).join('')}`}).join('')}`,true)},
+  ${regs.map(g=>{const a=rows.filter(r=>r.region==g);return `<h2>${tr(g)}: ${fmt(S(a,'cash')+S(a,'card')+S(a,'pickme'))}</h2>${a.map(r=>`<div class="row"><span>${r.locked?'✓':'…'} ${esc(r.name)}</span><span>${fmt(Number(r.cash)+Number(r.card)+Number(r.pickme))}</span></div>`).join('')}`}).join('')}`,true)},
  async audit(){Lang.redraw=()=>Admin.audit();const rows=await DB.rpc('admin_audit',{p_pass:this.apass,p_limit:60});
-  const F={bf_amount:'B/F',pos_cash_sale:'Cash',card_sale:'Card',total_expenses:'Expenses',cf_amount:'C/F',is_locked:'Locked',cash_counted:'Counted'};
+  const F={bf_amount:'B/F',pos_cash_sale:'Cash',card_sale:'Card',pickme_sale:'PickMe/Uber',total_expenses:'Expenses',cash_out:'Excess/Short',cf_amount:'C/F',is_locked:'Locked'};
   const diff=r=>!r.old_row?'New entry':Object.keys(F).filter(k=>String(r.old_row[k])!=String(r.new_row[k])).map(k=>`${F[k]}: ${r.old_row[k]} → ${r.new_row[k]}`).join('; ')||'Re-saved, no change';
   view(this.bar(t('audit'))+(rows.length?rows.map(r=>`<div class="row" style="align-items:flex-start"><span><b>${esc(r.branch_code)}</b> ${r.entry_date} · ${r.actor}<br><small style="color:var(--mute)">${esc(diff(r))}</small></span><small>${colTime(r.at)}</small></div>`).join(''):`<p>${t('noHist')}</p>`),true)},
  exportUi(){const d=Auth.date;view(this.bar(t('exportCsv'))+`<label>${t('from')}</label><input type="date" id="xf" value="${d.slice(0,8)}01"><label>${t('to')}</label><input type="date" id="xt" value="${d}">
   <p class="err" id="err"></p><button class="btn pri" onclick="Admin.doExport()">${t('download')}</button>`)},
  async doExport(){try{const f=$('#xf').value,to=$('#xt').value,rows=await DB.rpc('admin_export',{p_pass:this.apass,p_from:f,p_to:to});
   const cats=[...new Set(rows.flatMap(r=>Object.keys(r.expenses_json||{})))],q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
-  const head=['Date','Region','Branch','B/F','POS Cash Sale','Card Sale',...cats,'Total Expenses','Daily Net Cash','Total Net Sale','C/F','Cash Counted','Variance','Locked','Expense Note','Sales Note'];
-  const lines=rows.map(r=>[r.entry_date,r.region,r.branch_name,r.bf_amount,r.pos_cash_sale,r.card_sale,...cats.map(c=>(r.expenses_json||{})[c]??0),r.total_expenses,r.daily_net_cash,r.total_net_sale,r.cf_amount,
-   r.cash_counted??'',r.cash_counted==null?'':Number(r.cash_counted)-Number(r.cf_amount),r.is_locked?'Yes':'No',r.exp_note,r.sales_note].map(q).join(','));
+  const head=['Date','Region','Branch','B/F','POS Cash Sale','Card Sale','PickMe/Uber Sale','Total Sale Today',...cats,'Total Expenses','Net Sales','Excess / Short','Daily Net Cash','C/F','Locked','Expense Note','Sales Note'];
+  const lines=rows.map(r=>[r.entry_date,r.region,r.branch_name,r.bf_amount,r.pos_cash_sale,r.card_sale,r.pickme_sale,r.total_sale,...cats.map(c=>(r.expenses_json||{})[c]??0),r.total_expenses,r.net_sales,r.cash_out??'',r.daily_net_cash,r.cf_amount,r.is_locked?'Yes':'No',r.exp_note,r.sales_note].map(q).join(','));
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+[head.map(q).join(','),...lines].join('\n')],{type:'text/csv'}));a.download=`cashbook_${f}_to_${to}.csv`;a.click()}catch(e){$('#err').textContent=e.message}},
  passUi(){view(this.bar(t('passcodes'))+`<label>${t('branch')}</label><select id="pb"><option value="ADMIN">${t('adminPin')}</option>${Auth.all.map(b=>`<option value="${b.branch_code}">${esc(b.branch_name)}</option>`).join('')}</select>
   <label>${t('newPass')}</label><input id="pn" type="text" autocomplete="off"><p class="err" id="err"></p><button class="btn pri" onclick="Admin.doPass()">${t('save')}</button>`)},

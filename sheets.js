@@ -1,6 +1,6 @@
 const Sheets={
- payload(rows,cats){return rows.map(r=>({date:r.entry_date,bf:r.bf_amount,cash:r.pos_cash_sale,card:r.card_sale,total:r.total_expenses,net:r.daily_net_cash,tns:r.total_net_sale,cf:r.cf_amount,
-  exp:Object.fromEntries(cats.map(c=>[c,(r.expenses_json||{})[c]??0]))}))},
+ payload(rows,cats){return rows.map(r=>({date:r.entry_date,bf:r.bf_amount,cash:r.pos_cash_sale,card:r.card_sale,total:r.total_expenses,cf:r.cf_amount,
+  pickme:r.pickme_sale||0,totalSale:r.total_sale,net:r.net_sales,cashOut:r.cash_out,dnc:r.daily_net_cash,exp:Object.fromEntries(cats.map(c=>[c,(r.expenses_json||{})[c]??0]))}))},
  async send(sheetId,rows,cats,tries=3){
   for(let i=0;i<tries;i++){try{
    const r=await fetch(CFG.SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({secret:Auth.secret,sheet_id:sheetId,rows:this.payload(rows,cats)})});
