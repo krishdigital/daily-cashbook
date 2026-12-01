@@ -16,14 +16,26 @@ const Auth={S:null,secret:null,pass:null,
  async login(){const pw=$('#pw').value;$('#go').disabled=true;
   try{const s=await DB.rpc('verify_branch_login',{p_branch_code:this.b.branch_code,p_passcode:pw});
    if(!s){$('#err').textContent=t('wrong');$('#go').disabled=false;return}
-   this.S=s;this.secret=s.apps_script_secret;this.pass=pw;await this.home()}
+   this.S=s;this.secret=s.apps_script_secret;this.pass=pw;Idle.reset();await this.home()}
   catch(e){$('#err').textContent=e.message;$('#go').disabled=false}},
- async home(){Lang.redraw=null;this.date=today();this.cats=await DB.categories();
-  this.day=await DB.rpc('get_entry',{p_branch:this.S.branch_code,p_pass:this.pass,p_date:this.date});const d=this.day;
+ async home(){Lang.redraw=null;this.date=await DB.rpc('server_today',{});this.cats=await DB.categories();
+  this.day=await DB.rpc('get_entry',{p_branch:this.S.branch_code,p_pass:this.pass,p_date:this.date});
+  this.contacts=(await DB.rpc('get_contacts',{p_branch:this.S.branch_code,p_pass:this.pass}).catch(()=>[]))||[];
+  const d=this.day,pend=d.id&&!d.synced_to_sheet;
   view(`<div class="top"><div><h1 style="margin:0">${this.S.branch_name}</h1><small>${this.date}</small></div><span class="pill">${t('bf')} ${fmt(d.bf_amount)}</span></div>
-  <div class="grid" style="margin-top:20px"><button class="tile" onclick="Expenses.screen()">${t('exp')}<small>${t('today')}: ${fmt(d.total_expenses)}</small></button>
+  ${d.is_locked?`<p class="err" style="font-weight:600;margin-top:14px">🔒 ${t('locked')}</p>`:''}
+  <div class="grid" style="margin-top:16px"><button class="tile" onclick="Expenses.screen()">${t('exp')}<small>${t('today')}: ${fmt(d.total_expenses)}</small></button>
   <button class="tile" onclick="Sales.screen()">${t('sales')}<small>${t('cf')}: ${fmt(d.cf_amount)}</small></button>
-  <button class="tile" onclick="Admin.screen()">${t('set')}<small>${t('setSub')}</small></button></div>
-  <div class="foot"><span>${d.synced_to_sheet?t('synced'):t('pending')}</span><button onclick="Auth.logout()">${t('logout')}</button></div>`)},
- logout(){this.S=this.pass=this.secret=null;Admin.ok=false;Admin.apass=null;this.show()}
+  <button class="tile" onclick="Admin.screen()">${t('set')}<small>${t('setSub')}</small></button>
+  <button class="btn" onclick="History.screen()">${t('history')}</button></div>
+  <p style="color:var(--mute)">${t('lastSaved')}: ${d.last_saved?colTime(d.last_saved,{hour:'numeric',minute:'2-digit'}):'-'}</p>
+  ${d.is_locked?Notify.box():''}
+  <div class="foot"><span id="syncst">${pend?t('pending'):t('synced')}</span>${pend?`<button id="syncbtn" onclick="Auth.syncNow()">${t('syncNow')}</button>`:''}<button onclick="Auth.logout()">${t('logout')}</button></div>`);
+  if(pend)this.syncPending()},
+ async syncPending(){if(!this.S)return false;
+  try{const h=await DB.rpc('get_history',{p_branch:this.S.branch_code,p_pass:this.pass,p_days:7});const p=h.filter(r=>!r.synced_to_sheet);
+   if(!p.length)return true;const ok=await Sales.sync(p.reverse());
+   if(ok){const s=$('#syncst');s&&(s.textContent=t('synced'));const b=$('#syncbtn');b&&b.remove()}return ok}catch(e){return false}},
+ async syncNow(){const b=$('#syncbtn');if(b){b.disabled=true;b.textContent=t('syncing')}const ok=await this.syncPending();if(!ok&&b){b.disabled=false;b.textContent=t('syncNow')}},
+ logout(){this.S=this.pass=this.secret=null;Admin.ok=false;Admin.apass=null;clearTimeout(Idle.t);$('#pad').classList.remove('open');this.show()}
 };
