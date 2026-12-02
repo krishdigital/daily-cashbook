@@ -12,6 +12,6 @@ const Expenses={sel:null,
  async save(){$('#sv').disabled=true;$('#sv').textContent=t('saving');const d=Auth.day;
   try{const rows=await DB.rpc('save_entry',{p_branch:Auth.S.branch_code,p_pass:Auth.pass,p_date:Auth.date,p_bf:d.bf_amount,p_cash:d.pos_cash_sale||0,p_card:d.card_sale||0,p_exp:this.e,
     p_lock:false,p_cash_out:d.cash_out??null,p_pickme:d.pickme_sale||0,p_exp_note:$('#xn').value,p_sales_note:d.sales_note??null});
-   const ok=await Sales.sync(rows);if(!ok)alert(t('pendMsg'));Sound.success();await Auth.home()}
+   const ok=await Sales.sync(rows);if(!ok)alert(t('pendMsg')+(Sheets.lastError?'\n\nReason: '+Sheets.lastError:''));Sound.success();await Auth.home()}
   catch(e){alert(t('notSaved')+e.message);$('#sv').disabled=false;$('#sv').textContent=t('saveExp')}}
 };

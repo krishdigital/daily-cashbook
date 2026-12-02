@@ -4,5 +4,5 @@ const Sheets={
  async send(sheetId,rows,cats,tries=3){
   for(let i=0;i<tries;i++){try{
    const r=await fetch(CFG.SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({secret:Auth.secret,sheet_id:sheetId,rows:this.payload(rows,cats)})});
-   const j=await r.json();if(j.ok)return true;throw new Error(j.error)}catch(e){if(i==tries-1)return false;await new Promise(r=>setTimeout(r,1500*(i+1)))}}}
+   const j=await r.json();if(j.ok){Sheets.lastError='';return true}throw new Error(j.error||'Unexpected reply')}catch(e){Sheets.lastError=e.message||String(e);if(i==tries-1)return false;await new Promise(r=>setTimeout(r,1500*(i+1)))}}}
 };

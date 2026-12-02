@@ -29,6 +29,6 @@ const Sales={o:null,
   $('#sv').disabled=true;$('#sv').textContent=t('saving');
   try{const rows=await DB.rpc('save_entry',{p_branch:Auth.S.branch_code,p_pass:Auth.pass,p_date:Auth.date,p_bf:d.bf_amount,p_cash:this.c,p_card:this.k,p_pickme:this.p,p_exp:d.expenses_json||{},
     p_lock:true,p_cash_out:this.o,p_exp_note:d.exp_note??null,p_sales_note:$('#sn').value});
-   const ok=await this.sync(rows);if(!ok)alert(t('pendMsg'));Overlay.done(rows[0])}
+   const ok=await this.sync(rows);if(!ok)alert(t('pendMsg')+(Sheets.lastError?'\n\nReason: '+Sheets.lastError:''));Overlay.done(rows[0])}
   catch(e){$('#err').textContent=t('notSaved')+e.message;$('#sv').disabled=false;$('#sv').textContent=t('saveSync')}}
 };

@@ -43,7 +43,7 @@ const Auth={S:null,secret:null,pass:null,date:null,
   try{const h=await DB.rpc('get_history',{p_branch:this.S.branch_code,p_pass:this.pass,p_days:7});const p=h.filter(r=>!r.synced_to_sheet);
    if(!p.length)return true;const ok=await Sales.sync(p.reverse());
    if(ok){const s=$('#syncst');s&&(s.textContent=t('synced'));const b=$('#syncbtn');b&&b.remove()}return ok}catch(e){return false}},
- async syncNow(){const b=$('#syncbtn');if(b){b.disabled=true;b.textContent=t('syncing')}const ok=await this.syncPending();if(!ok&&b){b.disabled=false;b.textContent=t('syncNow')}},
+ async syncNow(){const b=$('#syncbtn');if(b){b.disabled=true;b.textContent=t('syncing')}const ok=await this.syncPending();if(!ok&&b){b.disabled=false;b.textContent=t('syncNow');alert('Google Sheet not updated.'+(Sheets.lastError?'\n\nReason: '+Sheets.lastError:''))}},
  persist(){try{sessionStorage.setItem('cb_sess',JSON.stringify({S:this.S,pass:this.pass,date:this.date,t:Date.now()}))}catch(e){}},
  touch(){try{const s=sessionStorage.getItem('cb_sess');if(s&&this.S){const o=JSON.parse(s);o.t=Date.now();sessionStorage.setItem('cb_sess',JSON.stringify(o))}}catch(e){}},
  async start(){try{const s=JSON.parse(sessionStorage.getItem('cb_sess')||'null');
