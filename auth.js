@@ -14,8 +14,8 @@ const Auth={S:null,secret:null,pass:null,date:null,
   $('#pw').addEventListener('keydown',e=>e.key=='Enter'&&Auth.login())},
  async login(){const pw=$('#pw').value;$('#go').disabled=true;
   try{const s=await DB.rpc('verify_branch_login',{p_branch_code:this.b.branch_code,p_passcode:pw});
-   if(!s){$('#err').textContent=t('wrong');$('#go').disabled=false;return}
-   this.S=s;this.secret=s.apps_script_secret;this.pass=pw;this.date=null;Idle.reset();await this.home()}
+   if(!s){Sound.error();$('#err').textContent=t('wrong');$('#go').disabled=false;return}
+   this.S=s;this.secret=s.apps_script_secret;this.pass=pw;this.date=null;this.persist();Idle.reset();await this.home()}
   catch(e){$('#err').textContent=e.message;$('#go').disabled=false}},
  async home(pick){Lang.redraw=null;const td=await DB.rpc('server_today',{});this.today=td;this.cats=await DB.categories();
   const days=[...Array(7)].map((_,i)=>addDays(td,i-6)),B=this.S.branch_code;
@@ -23,6 +23,7 @@ const Auth={S:null,secret:null,pass:null,date:null,
   if(pick)this.date=pick;
   if(!this.date||!days.includes(this.date))this.date=[...days].reverse().find(d=>!locked.has(d))||td;
   this.day=await DB.rpc('get_entry',{p_branch:B,p_pass:this.pass,p_date:this.date});
+  this.persist();
   this.contacts=(await DB.rpc('get_contacts',{p_branch:B,p_pass:this.pass}).catch(()=>[]))||[];
   const d=this.day,pend=d.id&&!d.synced_to_sheet;
   const wd=s=>new Date(s+'T00:00:00Z').toLocaleDateString('en-GB',{weekday:'short',timeZone:'UTC'}),dn=s=>Number(s.slice(8));
@@ -43,5 +44,11 @@ const Auth={S:null,secret:null,pass:null,date:null,
    if(!p.length)return true;const ok=await Sales.sync(p.reverse());
    if(ok){const s=$('#syncst');s&&(s.textContent=t('synced'));const b=$('#syncbtn');b&&b.remove()}return ok}catch(e){return false}},
  async syncNow(){const b=$('#syncbtn');if(b){b.disabled=true;b.textContent=t('syncing')}const ok=await this.syncPending();if(!ok&&b){b.disabled=false;b.textContent=t('syncNow')}},
- logout(){this.S=this.pass=this.secret=this.date=null;Admin.ok=false;Admin.apass=null;clearTimeout(Idle.t);$('#pad').classList.remove('open');this.show()}
+ persist(){try{sessionStorage.setItem('cb_sess',JSON.stringify({S:this.S,pass:this.pass,date:this.date,t:Date.now()}))}catch(e){}},
+ touch(){try{const s=sessionStorage.getItem('cb_sess');if(s&&this.S){const o=JSON.parse(s);o.t=Date.now();sessionStorage.setItem('cb_sess',JSON.stringify(o))}}catch(e){}},
+ async start(){try{const s=JSON.parse(sessionStorage.getItem('cb_sess')||'null');
+   if(s&&Date.now()-s.t<Idle.ms){this.all=await DB.branches();this.S=s.S;this.secret=s.S.apps_script_secret;this.pass=s.pass;this.date=s.date;Idle.reset();return await this.home()}}
+  catch(e){this.S=this.pass=this.secret=null}
+  sessionStorage.removeItem('cb_sess');this.show()},
+ logout(){sessionStorage.removeItem('cb_sess');this.S=this.pass=this.secret=this.date=null;Admin.ok=false;Admin.apass=null;clearTimeout(Idle.t);$('#pad').classList.remove('open');this.show()}
 };

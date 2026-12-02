@@ -6,9 +6,10 @@ const History={async screen(){Lang.redraw=null;const top=`<div class="top"><h1>$
    <div class="row"><span>${t('close')}</span><span>${fmt(r.cf_amount)}</span></div>${r.sales_note||r.exp_note?`<div class="row"><small>${esc([r.exp_note,r.sales_note].filter(Boolean).join(' | '))}</small></div>`:''}</div>`).join(''):`<p>${t('noHist')}</p>`))}
   catch(e){alert(e.message)}}};
 const Notify={
- msg(){const d=Auth.day;return `${Auth.S.branch_name} - ${Auth.date}\nTotal Sale Today: ${fmt(d.total_sale)}\nC/F: ${fmt(d.cf_amount)}\nUpdated: ${colTime(d.last_saved)}`},
- box(){const c=(Auth.contacts||[]).filter(x=>/^\d{9,15}$/.test(x.whatsapp)&&!/^947000000\d\d$/.test(x.whatsapp));if(!c.length)return '';
+ list(){return(Auth.contacts||[]).filter(x=>/^\d{9,15}$/.test(x.whatsapp)&&!/^947000000\d\d$/.test(x.whatsapp))},
+ msg(d=Auth.day){return `C/F Cash Report\n${Auth.S.branch_name} - ${d.entry_date||Auth.date}\nTotal Sale Today: ${fmt(d.total_sale)}\nC/F: ${fmt(d.cf_amount)}${d.cash_out==null?'':`\nExcess / Short: ${signed(Number(d.cash_out))}`}\nUpdated: ${colTime(d.last_saved)}`},
+ box(){const c=this.list();if(!c.length)return '';
   return `<h2>${t('wa')}</h2><div class="grid">${c.map(x=>`<a class="btn" style="display:flex;align-items:center;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/${x.whatsapp}?text=${encodeURIComponent(this.msg())}">${esc(x.name)}</a>`).join('')}</div>`}};
-const Idle={ms:10*60e3,t:null,reset(){clearTimeout(this.t);if(Auth.S)this.t=setTimeout(()=>Auth.logout(),this.ms)}};
+const Idle={ms:10*60e3,t:null,reset(){Auth.touch&&Auth.touch();clearTimeout(this.t);if(Auth.S)this.t=setTimeout(()=>Auth.logout(),this.ms)}};
 ['click','touchstart','keydown'].forEach(e=>document.addEventListener(e,()=>Idle.reset(),{passive:true}));
 setInterval(()=>Auth.syncPending(),120000);

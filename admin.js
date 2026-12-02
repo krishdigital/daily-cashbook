@@ -4,11 +4,12 @@ const Admin={ok:false,apass:null,
   <h2>${t('theme')}</h2>${Object.keys(col).map(s=>`<span class="sw" title="${s}" style="background:${col[s]}" onclick="Settings.set('accent','${s}')"></span>`).join('')}
   <h2>${t('look')}</h2>${Settings.seg('mode',[['light',t('light')],['dark',t('dark')],['system',t('system')]])}
   <h2>${t('size')}</h2>${Settings.seg('size',[['normal',t('normal')],['large',t('large')],['xl',t('xl')]])}
-  <h2>${t('admin')}</h2>${this.ok?`<div class="grid"><button class="btn" onclick="Admin.dash()">${t('dash')}</button><button class="btn" onclick="Admin.editor()">${t('editEntries')}</button>
+  <h2>${t('sound')}</h2>${Settings.seg('sound',[['on','On'],['off','Off']])}
+  <h2>${t('admin')}</h2>${this.ok?'<div id="usage" style="margin-bottom:12px"></div>':''}${this.ok?`<div class="grid"><button class="btn" onclick="Admin.dash()">${t('dash')}</button><button class="btn" onclick="Admin.editor()">${t('editEntries')}</button>
   <button class="btn" onclick="Admin.cats()">${t('manageCats')}</button><button class="btn" onclick="Admin.audit()">${t('audit')}</button>
   <button class="btn" onclick="Admin.exportUi()">${t('exportCsv')}</button><button class="btn" onclick="Admin.passUi()">${t('passcodes')}</button></div>`
-  :`<input id="ap" type="password" placeholder="${t('adminPass')}"><p class="err" id="err"></p><button class="btn pri" onclick="Admin.login()">${t('adminLogin')}</button>`}`)},
- async login(){try{const v=await DB.rpc('verify_admin_login',{p_passcode:$('#ap').value});if(!v){$('#err').textContent=t('adminWrong');return}this.ok=true;this.apass=$('#ap').value;this.screen()}catch(e){$('#err').textContent=e.message}},
+  :`<input id="ap" type="password" placeholder="${t('adminPass')}"><p class="err" id="err"></p><button class="btn pri" onclick="Admin.login()">${t('adminLogin')}</button>`}`);if(this.ok)this.usage()},
+ async login(){try{const v=await DB.rpc('verify_admin_login',{p_passcode:$('#ap').value});if(!v){Sound.error();$('#err').textContent=t('adminWrong');return}this.ok=true;this.apass=$('#ap').value;this.screen()}catch(e){$('#err').textContent=e.message}},
  async editor(b=Auth.S.branch_code,date=Auth.date){Lang.redraw=()=>Admin.editor(b,date);
   const e=await DB.rpc('get_entry',{p_branch:b,p_pass:this.apass,p_date:date});this.cur=e;this.eb=b;const x=e.expenses_json||{};
   view(`<div class="top"><h1>${t('editTitle')}</h1><button class="btn" style="width:auto" onclick="Admin.screen()">${t('back')}</button></div>

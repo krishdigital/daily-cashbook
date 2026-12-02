@@ -23,3 +23,9 @@ Object.assign(Admin,{
   <label>${t('newPass')}</label><input id="pn" type="text" autocomplete="off"><p class="err" id="err"></p><button class="btn pri" onclick="Admin.doPass()">${t('save')}</button>`)},
  async doPass(){try{const b=$('#pb').value,n=$('#pn').value;await DB.rpc('admin_set_passcode',{p_pass:this.apass,p_branch:b,p_new:n});if(b=='ADMIN')this.apass=n;$('#pn').value='';$('#err').style.color='var(--good)';$('#err').textContent=t('done')}catch(e){$('#err').style.color='';$('#err').textContent=e.message}}
 });
+
+Object.assign(Admin,{async usage(){try{const u=await DB.rpc('admin_db_usage',{p_pass:this.apass}),lim=500*1048576,used=Number(u.bytes),left=Math.max(0,100-used/lim*100),
+ c=left>40?'var(--good)':left>15?'#b36b00':'#c0392b',mb=n=>(n/1048576).toFixed(1);
+ $('#usage').innerHTML=`<div class="top"><b>🔋 ${t('storage')}</b><span>${left.toFixed(1)}% left</span></div>
+ <div style="display:flex;align-items:center;margin:6px 0"><div style="flex:1;height:18px;border:2px solid var(--line);border-radius:6px;overflow:hidden"><div style="width:${left}%;height:100%;background:${c};transition:width .6s"></div></div><div style="width:5px;height:10px;background:var(--line);border-radius:0 3px 3px 0"></div></div>
+ <small style="color:var(--mute)">${mb(used)} MB of 500 MB used · ${u.entries} day entries · ${u.audit} audit rows</small>`}catch(e){const d=$('#usage');d&&(d.innerHTML='')}}});
