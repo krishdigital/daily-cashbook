@@ -6,7 +6,7 @@ const Pos={
   this.L=L;this.v={...Sales.pos};this.base={...Sales.pos};this.ok={};this.flat=[];const known=new Set();
   this.groups=types.map(k=>({title:KINDS[k],rows:cats.filter(c=>c.kind==k).map(c=>{const key=KINDS[k]+': '+c.name;known.add(key);return{key,name:c.name}})}));
   const ex=Object.keys(this.v).filter(k=>!known.has(k));if(ex.length)this.groups.push({title:'Other',rows:ex.map(k=>({key:k,name:k}))});
-  const o=document.createElement('div');o.id='posp';o.style.cssText='position:fixed;inset:0;background:var(--bg);z-index:8;overflow-y:auto;padding:16px';
+  const o=document.createElement('div');o.id='posp';o.className='pos-sheet';o.style.cssText='position:fixed;inset:0;background:var(--bg);z-index:8;overflow-y:auto;padding:16px';
   o.innerHTML=`<div style="max-width:500px;margin:auto"><div class="top"><h1 style="margin:0">POS Sales</h1><small>${dlabel(Auth.date)}</small></div>
   ${this.groups.map(g=>`${types.length>1||g.title=='Other'?`<h2>${g.title}</h2>`:''}${g.rows.map(r=>{const i=this.flat.push(r.key)-1;return `<div class="row"><span>${esc(r.name)}</span><button class="amt" id="pb${i}" onclick="Pos.tap(${i})"></button></div>`}).join('')}`).join('')}
   <div class="sum"><div class="row" style="font-weight:700"><span>Total POS Sales</span><span id="ptot"></span></div></div>
@@ -18,7 +18,7 @@ const Pos={
  tap(i){const k=this.flat[i];if(this.L)return;
   if(this.base[k]>0&&!this.ok[k]){if(!confirm('Do you want to change the current value?'))return;this.ok[k]=true}
   Keypad.open(k.replace(/^\w+: /,''),this.v[k]||'',v=>{this.v[k]=v;this.upd(i);this.tot()})},
- close(){$('#pad').classList.remove('open');Keypad.cb=null;const o=document.getElementById('posp');o&&o.remove()},
+ close(){$('#pad').classList.remove('open');Keypad.cb=null;const o=document.getElementById('posp');if(o){o.classList.add('closing');setTimeout(()=>o.remove(),190)}},
  done(){const out={};Object.keys(this.v).forEach(k=>{if(this.v[k]>0)out[k]=this.v[k]});Sales.pos=out;Sales.c=Object.values(out).reduce((a,b)=>a+b,0);this.close();Sales.draw()}};
 Object.assign(Admin,{
  async scats(){Lang.redraw=()=>Admin.scats();const all=await DB.salesCats(true);

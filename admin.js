@@ -6,11 +6,16 @@ const Admin={ok:false,apass:null,
   <h2>${t('size')}</h2>${Settings.seg('size',[['normal',t('normal')],['large',t('large')],['xl',t('xl')]])}
   <h2>${t('sound')}</h2>${Settings.seg('sound',[['on','On'],['off','Off']])}
   <h2>Support</h2>${Support.btn()}
-  <h2>${t('admin')}</h2>${this.ok?'<div id="usage" style="margin-bottom:12px"></div>':''}${this.ok?`<div class="grid"><button class="btn" onclick="Admin.dash()">${t('dash')}</button><button class="btn" onclick="Admin.editor()">${t('editEntries')}</button>
+  <h2>${t('admin')}</h2>${this.ok?'<div id="usage" style="margin-bottom:12px"></div>':''}${this.ok?`<div class="grid admin-tools"><button class="btn" onclick="Admin.dash()">${t('dash')}</button><button class="btn" onclick="Admin.editor()">${t('editEntries')}</button>
   <button class="btn" onclick="Admin.cats()">${t('manageCats')}</button><button class="btn" onclick="Admin.scats()">Manage sales categories</button><button class="btn" onclick="Admin.audit()">${t('audit')}</button>
   <button class="btn" onclick="Admin.exportUi()">${t('exportCsv')}</button><button class="btn" onclick="Admin.passUi()">${t('passcodes')}</button></div>`
-  :`<input id="ap" type="password" placeholder="${t('adminPass')}"><p class="err" id="err"></p><button class="btn pri" onclick="Admin.login()">${t('adminLogin')}</button>`}`);if(this.ok)this.usage()},
- async login(){try{const v=await DB.rpc('verify_admin_login',{p_passcode:$('#ap').value});if(!v){Sound.error();$('#err').textContent=t('adminWrong');return}this.ok=true;this.apass=$('#ap').value;this.screen()}catch(e){$('#err').textContent=e.message}},
+  :`<div id="apbox" style="display:flex;gap:8px"><input id="ap" type="password" placeholder="${t('adminPass')}"><button class="btn" style="width:110px;text-align:center" onclick="const p=$('#ap');p.type=p.type=='password'?'text':'password'">${t('show')}</button></div><p class="err" id="err"></p><button class="btn pri" id="ago" onclick="Admin.login()">${t('adminLogin')}</button>`}`);
+  if(this.ok)this.usage();else{$('#ap').addEventListener('keydown',e=>e.key=='Enter'&&Admin.login())}},
+ async login(){const btn=$('#ago'),pw=$('#ap').value;btn.disabled=true;btn.innerHTML=Anim.spin(t('loading'));$('#err').textContent='';
+  try{const v=await DB.rpc('verify_admin_login',{p_passcode:pw});
+   if(!v){Sound.error();$('#err').textContent=t('adminWrong');btn.disabled=false;btn.textContent=t('adminLogin');Anim.shake('#apbox','#ap','#err');return}
+   this.ok=true;this.apass=pw;await Overlay.adminWelcome();this.screen()}
+  catch(e){Sound.error();$('#err').textContent=e.message;btn.disabled=false;btn.textContent=t('adminLogin');Anim.shake('#apbox','#ap','#err')}},
  async editor(b=Auth.S.branch_code,date=Auth.date){Lang.redraw=()=>Admin.editor(b,date);
   const e=await DB.rpc('get_entry',{p_branch:b,p_pass:this.apass,p_date:date});this.cur=e;this.eb=b;this.bf=Number(e.bf_amount);const x=e.expenses_json||{};
   const sc=await DB.salesCats(),bt=(Auth.all.find(r=>r.branch_code==b)||{}).sale_type||'restaurant',kinds=bt=='both'?['restaurant','bakery']:[bt],pb=e.pos_breakdown||{},prow=[];

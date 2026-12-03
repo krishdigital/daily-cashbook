@@ -26,9 +26,14 @@ const Sales={o:null,
  async save(){const d=Auth.day,m=this.calc();
   if(m.net<0&&!confirm('Card + PickMe/Uber is higher than POS Sales. Please check the figures. Save anyway?'))return;
   if(m.cf<0&&!confirm(t('negWarn').replace('{x}',fmt(m.cf))))return;
-  $('#sv').disabled=true;$('#sv').textContent=t('saving');
+  const btn=$('#sv');btn.disabled=true;btn.innerHTML=Anim.spin(t('saving'));$('#err').textContent='';
+  Overlay.syncing('Saving cashbook…');
   try{const rows=await DB.rpc('save_entry',{p_branch:Auth.S.branch_code,p_pass:Auth.pass,p_date:Auth.date,p_bf:d.bf_amount,p_cash:this.c,p_breakdown:this.pos,p_card:this.k,p_pickme:this.p,p_exp:d.expenses_json||{},
     p_lock:true,p_cash_out:this.o,p_exp_note:d.exp_note??null,p_sales_note:$('#sn').value});
-   const ok=await this.sync(rows);if(!ok)alert(t('pendMsg')+(Sheets.lastError?'\n\nReason: '+Sheets.lastError:''));Overlay.done(rows[0])}
-  catch(e){$('#err').textContent=t('notSaved')+e.message;$('#sv').disabled=false;$('#sv').textContent=t('saveSync')}}
+   Overlay.updateSync('Syncing to Google Sheet…');
+   const ok=await this.sync(rows);
+   await Overlay.hideSync();
+   if(!ok)alert(t('pendMsg')+(Sheets.lastError?'\n\nReason: '+Sheets.lastError:''));
+   Overlay.done(rows[0])}
+  catch(e){await Overlay.hideSync();Sound.error();$('#err').textContent=t('notSaved')+e.message;btn.disabled=false;btn.textContent=t('saveSync');Anim.shake('#sv',null,'#err')}}
 };
