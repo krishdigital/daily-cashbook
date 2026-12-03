@@ -47,7 +47,7 @@ const Auth={S:null,secret:null,pass:null,date:null,
    if(ok){const s=$('#syncst');s&&(s.textContent=t('synced'));const b=$('#syncbtn');b&&b.remove()}return ok}catch(e){return false}},
  async syncNow(){const b=$('#syncbtn');if(b){b.disabled=true;b.textContent=t('syncing')}Overlay.syncing('Syncing to Google Sheet…');
   const ok=await this.syncPending();await Overlay.hideSync();
-  if(ok){Sound.success();Overlay.toast('Synced to Google Sheet ✓')}
+  if(ok){Sound.syncDone();Overlay.toast('Synced to Google Sheet ✓')}
   else{Sound.error();if(b){b.disabled=false;b.textContent=t('syncNow')}alert('Google Sheet not updated.'+(Sheets.lastError?'\n\nReason: '+Sheets.lastError:''))}},
  persist(){try{sessionStorage.setItem('cb_sess',JSON.stringify({S:this.S,pass:this.pass,date:this.date,t:Date.now()}))}catch(e){}},
  touch(){try{const s=sessionStorage.getItem('cb_sess');if(s&&this.S){const o=JSON.parse(s);o.t=Date.now();sessionStorage.setItem('cb_sess',JSON.stringify(o))}}catch(e){}},

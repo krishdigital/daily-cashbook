@@ -17,7 +17,7 @@ const Expenses={sel:null,
    const ok=await Sales.sync(rows);
    await Overlay.hideSync();
    if(!ok)alert(t('pendMsg')+(Sheets.lastError?'\n\nReason: '+Sheets.lastError:''));
-   Sound.success();Overlay.toast(ok?'Expenses saved & synced ✓':'Expenses saved (sync pending)');
+   Sound.syncDone();Overlay.toast(ok?'Expenses saved & synced ✓':'Expenses saved (sync pending)');
    await Auth.home()}
   catch(e){await Overlay.hideSync();Sound.error();alert(t('notSaved')+e.message);btn.disabled=false;btn.textContent=t('saveExp')}}
 };

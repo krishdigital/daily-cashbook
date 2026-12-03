@@ -1,15 +1,75 @@
-// Sounds (generated in the browser, no audio files), smooth animations and overlays.
-const Sound={ctx:null,on:()=>Settings.s.sound!=='off',
- unlock(){try{this.ctx=this.ctx||new(window.AudioContext||window.webkitAudioContext)();if(this.ctx.state=='suspended')this.ctx.resume()}catch(e){}},
- tone(f,d,v,w=0,type='sine'){if(!this.on()||!this.ctx)return;const c=this.ctx,s=c.currentTime+w,o=c.createOscillator(),g=c.createGain();
+// Sounds (loaded from *.wav with Web Audio preloading + synth fallback), smooth animations and overlays.
+const Sound={
+ ctx:null,bufs:{},loading:{},
+ files:{
+  tick:'key-tick.wav',
+  tap:'soft-tap.wav',
+  welcome:'login-welcome.wav',
+  adminUnlock:'admin-unlock.wav',
+  success:'success.wav',
+  syncDone:'sync-done.wav',
+  error:'error.wav',
+  warning:'warning.wav',
+  lock:'lock-unlock.wav',
+  clear:'delete-clear.wav'
+ },
+ on:()=>Settings.s.sound!=='off',
+ unlock(){
+  try{
+   this.ctx=this.ctx||new(window.AudioContext||window.webkitAudioContext)();
+   if(this.ctx.state=='suspended')this.ctx.resume();
+   this.preload();
+  }catch(e){}
+ },
+ preload(){
+  if(!this.ctx)return;
+  Object.keys(this.files).forEach(k=>{
+   if(this.bufs[k]||this.loading[k])return;
+   this.loading[k]=true;
+   fetch(this.files[k]).then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(ab=>this.ctx.decodeAudioData(ab)).then(b=>{this.bufs[k]=b}).catch(()=>{});
+  });
+ },
+ tone(f,d,v,w=0,type='sine'){
+  if(!this.on()||!this.ctx)return;
+  const c=this.ctx,s=c.currentTime+w,o=c.createOscillator(),g=c.createGain();
   o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(v,s+.01);g.gain.exponentialRampToValueAtTime(.0001,s+d);
-  o.connect(g);g.connect(c.destination);o.start(s);o.stop(s+d+.02)},
- tick(){this.tone(900,.05,.05)},
- welcome(){this.tone(523,.18,.07);this.tone(659,.22,.07,.09);this.tone(784,.34,.06,.19)},
- adminUnlock(){this.tone(587,.16,.07);this.tone(880,.2,.07,.09);this.tone(1175,.28,.06,.18);this.tone(1319,.42,.05,.27)},
- success(){this.tone(660,.25,.08);this.tone(880,.35,.08,.12);this.tone(1175,.45,.06,.26)},
- error(){this.tone(220,.18,.07,0,'triangle');this.tone(185,.3,.07,.16,'triangle')}};
+  o.connect(g);g.connect(c.destination);o.start(s);o.stop(s+d+.02);
+ },
+ play(k,vol=0.75,fb){
+  if(!this.on())return;
+  this.unlock();
+  if(this.ctx&&this.bufs[k]){
+   try{
+    const src=this.ctx.createBufferSource(),g=this.ctx.createGain();
+    src.buffer=this.bufs[k];g.gain.value=vol;src.connect(g);g.connect(this.ctx.destination);src.start(0);return;
+   }catch(e){}
+  }
+  const url=this.files[k];
+  if(url){
+   try{
+    const a=new Audio(url);a.volume=Math.min(1,vol);
+    const p=a.play();if(p&&p.catch)p.catch(()=>{fb&&fb()});return;
+   }catch(e){}
+  }
+  fb&&fb();
+ },
+ tick(){this.play('tick',0.55,()=>this.tone(900,.05,.05))},
+ tap(){this.play('tap',0.45,()=>this.tone(620,.04,.04))},
+ welcome(){this.play('welcome',0.8,()=>[523,659,784].forEach((f,i)=>this.tone(f,.22,.07,i*.09)))},
+ adminUnlock(){this.play('adminUnlock',0.85,()=>[587,880,1175,1319].forEach((f,i)=>this.tone(f,.25,.07,i*.09)))},
+ success(){this.play('success',0.85,()=>{this.tone(660,.25,.08);this.tone(880,.35,.08,.12);this.tone(1175,.45,.06,.26)})},
+ syncDone(){this.play('syncDone',0.75,()=>{this.tone(880,.18,.07);this.tone(1319,.26,.06,.09)})},
+ error(){this.play('error',0.8,()=>{this.tone(220,.18,.07,0,'triangle');this.tone(185,.3,.07,.16,'triangle')})},
+ warning(){this.play('warning',0.75,()=>{this.tone(523,.14,.07);this.tone(440,.22,.07,.14)})},
+ lock(){this.play('lock',0.75,()=>{this.tone(900,.04,.06);this.tone(1046,.18,.06,.05)})},
+ clear(){this.play('clear',0.65,()=>this.tone(420,.12,.06,0,'triangle'))}
+};
 ['pointerdown','keydown'].forEach(e=>document.addEventListener(e,()=>Sound.unlock(),{passive:true}));
+document.addEventListener('click',e=>{
+ const el=e.target.closest('.btn,.tile,.amt,.dbtn,.sw,.seg button');
+ if(!el||el.disabled||el.closest('#padKeys')||el.dataset.silent||['go','ago','sv','syncbtn'].includes(el.id))return;
+ Sound.tap();
+},{passive:true});
 
 const Anim={
  shake(wrapSel,inputSel,errSel){

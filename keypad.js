@@ -3,7 +3,7 @@ const Keypad={v:'',cb:null,
  show(){if(this.v=='-')return '-';const neg=this.v.startsWith('-'),[i,f]=this.v.replace('-','').split('.');return (neg?'-':'')+Number(i||0).toLocaleString('en-LK')+(f!==undefined?'.'+f:'')},
  open(name,cur,cb,neg){this.v=cur?String(cur):'';this.cb=cb;$('#padName').textContent=name;
   const z=$('#padKeys [data-z]');z.textContent=neg?'±':'00';z.dataset.k=neg?'±':'00';$('#padVal').textContent=this.show();$('#pad').classList.add('open')},
- press(k){Sound.tick();if(k=='Done')return this.close();
+ press(k){if(k=='Done'){Sound.tap();return this.close()}if(k=='C')Sound.clear();else Sound.tick();
   if(k=='C')this.v='';else if(k=='⌫')this.v=this.v.slice(0,-1);
   else if(k=='±')this.v=this.v.startsWith('-')?this.v.slice(1):'-'+this.v;
   else if(k=='.'){if(!this.v.includes('.'))this.v=(this.v==''||this.v=='-'?this.v+'0':this.v)+'.'}
