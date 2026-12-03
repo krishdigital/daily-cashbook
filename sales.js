@@ -1,10 +1,10 @@
 const Sales={o:null,
- screen(){const d=Auth.day,L=d.is_locked;this.c=Number(d.pos_cash_sale||0);this.k=Number(d.card_sale||0);this.p=Number(d.pickme_sale||0);this.o=d.cash_out==null?null:Number(d.cash_out);
+ screen(){const d=Auth.day,L=d.is_locked;this.c=Number(d.pos_cash_sale||0);this.pos={...(d.pos_breakdown||{})};if(!Object.keys(this.pos).length&&this.c>0)this.pos={'Earlier total':this.c};this.k=Number(d.card_sale||0);this.p=Number(d.pickme_sale||0);this.o=d.cash_out==null?null:Number(d.cash_out);
   const dis=L?'disabled':'';
   view(`<div class="top"><div><h1 style="margin:0">${t('sales')}</h1><small>${dlabel(Auth.date)}</small></div><button class="btn" style="width:auto" onclick="Auth.home()">${t('back')}</button></div>
   ${L?`<p class="err" style="font-weight:600">🔒 ${t('locked')}</p>`:''}
   <div class="row"><span>${t('bfLocked')}</span><b>${fmt(d.bf_amount)}</b></div>
-  <div class="row"><span>${t('cash')}</span><button class="amt" id="c" ${dis} onclick="Sales.edit('c')"></button></div>
+  <div class="row"><span>${t('cash')}</span><button class="amt" id="c" onclick="Pos.open()"></button></div>
   <div class="row"><span>${t('card')}</span><button class="amt" id="k" ${dis} onclick="Sales.edit('k')"></button></div>
   <div class="row"><span>${t('pickme')}</span><button class="amt" id="p" ${dis} onclick="Sales.edit('p')"></button></div>
   <div class="row"><span>${t('cashOut')}</span><button class="amt" id="o" ${dis} onclick="Sales.edit('o')"></button></div>
@@ -13,7 +13,7 @@ const Sales={o:null,
   <label>${t('note')}</label><textarea id="sn" style="${TA}" ${dis}>${esc(d.sales_note)}</textarea>
   <p class="err" id="err"></p>${L?'':`<button class="btn pri" id="sv" onclick="Sales.save()">${t('saveSync')}</button>`}`);this.draw()},
  calc(){const x=Number(Auth.day.total_expenses),net=this.c-x,dnc=net+(this.o||0);return{x,net,dnc,total:this.c+this.k+this.p,cf:Number(Auth.day.bf_amount)+dnc}},
- draw(){const m=this.calc();$('#c').textContent=fmt(this.c);$('#k').textContent=fmt(this.k);$('#p').textContent=fmt(this.p);
+ draw(){const m=this.calc();$('#c').textContent=Object.keys(this.pos).length?fmt(this.c):t('tapEnter');$('#k').textContent=fmt(this.k);$('#p').textContent=fmt(this.p);
   const o=$('#o');o.textContent=this.o==null?t('tapEnter'):signed(this.o);o.className='amt '+(this.o>0?'pos':this.o<0?'neg':'');
   const es=this.o==null?'':`<div class="row"><span>${t('excessShort')}</span><span class="${this.o>0?'pos':this.o<0?'neg':''}">${signed(this.o)}</span></div>`;
   $('#sum').innerHTML=`<div class="row" style="font-weight:700"><span>${t('totalSale')}</span><span>${fmt(m.total)}</span></div><div class="row"><span>${t('totExp')}</span><span>${fmt(m.x)}</span></div>
@@ -27,7 +27,7 @@ const Sales={o:null,
  async save(){const d=Auth.day,m=this.calc();
   if(m.cf<0&&!confirm(t('negWarn').replace('{x}',fmt(m.cf))))return;
   $('#sv').disabled=true;$('#sv').textContent=t('saving');
-  try{const rows=await DB.rpc('save_entry',{p_branch:Auth.S.branch_code,p_pass:Auth.pass,p_date:Auth.date,p_bf:d.bf_amount,p_cash:this.c,p_card:this.k,p_pickme:this.p,p_exp:d.expenses_json||{},
+  try{const rows=await DB.rpc('save_entry',{p_branch:Auth.S.branch_code,p_pass:Auth.pass,p_date:Auth.date,p_bf:d.bf_amount,p_cash:this.c,p_breakdown:this.pos,p_card:this.k,p_pickme:this.p,p_exp:d.expenses_json||{},
     p_lock:true,p_cash_out:this.o,p_exp_note:d.exp_note??null,p_sales_note:$('#sn').value});
    const ok=await this.sync(rows);if(!ok)alert(t('pendMsg')+(Sheets.lastError?'\n\nReason: '+Sheets.lastError:''));Overlay.done(rows[0])}
   catch(e){$('#err').textContent=t('notSaved')+e.message;$('#sv').disabled=false;$('#sv').textContent=t('saveSync')}}

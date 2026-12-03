@@ -7,12 +7,14 @@ const Admin={ok:false,apass:null,
   <h2>${t('sound')}</h2>${Settings.seg('sound',[['on','On'],['off','Off']])}
   <h2>Support</h2>${Support.btn()}
   <h2>${t('admin')}</h2>${this.ok?'<div id="usage" style="margin-bottom:12px"></div>':''}${this.ok?`<div class="grid"><button class="btn" onclick="Admin.dash()">${t('dash')}</button><button class="btn" onclick="Admin.editor()">${t('editEntries')}</button>
-  <button class="btn" onclick="Admin.cats()">${t('manageCats')}</button><button class="btn" onclick="Admin.audit()">${t('audit')}</button>
+  <button class="btn" onclick="Admin.cats()">${t('manageCats')}</button><button class="btn" onclick="Admin.scats()">Manage sales categories</button><button class="btn" onclick="Admin.audit()">${t('audit')}</button>
   <button class="btn" onclick="Admin.exportUi()">${t('exportCsv')}</button><button class="btn" onclick="Admin.passUi()">${t('passcodes')}</button></div>`
   :`<input id="ap" type="password" placeholder="${t('adminPass')}"><p class="err" id="err"></p><button class="btn pri" onclick="Admin.login()">${t('adminLogin')}</button>`}`);if(this.ok)this.usage()},
  async login(){try{const v=await DB.rpc('verify_admin_login',{p_passcode:$('#ap').value});if(!v){Sound.error();$('#err').textContent=t('adminWrong');return}this.ok=true;this.apass=$('#ap').value;this.screen()}catch(e){$('#err').textContent=e.message}},
  async editor(b=Auth.S.branch_code,date=Auth.date){Lang.redraw=()=>Admin.editor(b,date);
   const e=await DB.rpc('get_entry',{p_branch:b,p_pass:this.apass,p_date:date});this.cur=e;this.eb=b;this.bf=Number(e.bf_amount);const x=e.expenses_json||{};
+  const sc=await DB.salesCats(),bt=(Auth.all.find(r=>r.branch_code==b)||{}).sale_type||'restaurant',kinds=bt=='both'?['restaurant','bakery']:[bt],pb=e.pos_breakdown||{},prow=[];
+  kinds.forEach(k=>sc.filter(c=>c.kind==k).forEach(c=>prow.push(KINDS[k]+': '+c.name)));Object.keys(pb).forEach(k=>{if(!prow.includes(k))prow.push(k)});
   const inp=(id,l,v)=>`<label>${l}</label><input id="f_${id}" type="number" step="0.01" value="${v??''}" oninput="Admin.recalcCF()">`;
   view(`<div class="top"><h1>${t('editTitle')}</h1><button class="btn" style="width:auto" onclick="Admin.screen()">${t('back')}</button></div>
   <div class="admin-grid"><div><label>${t('branch')}</label><select onchange="Admin.editor(this.value,'${date}')">${Auth.all.map(r=>`<option value="${r.branch_code}" ${r.branch_code==b?'selected':''}>${r.branch_name}</option>`).join('')}</select>
@@ -23,9 +25,10 @@ const Admin={ok:false,apass:null,
   <label>C/F</label><input id="f_cf" type="number" step="0.01" oninput="Admin.cfEdit()">
   <label><input type="checkbox" id="lk" style="width:auto;min-height:0" ${e.is_locked?'checked':''}> ${t('lockDay')}</label>
   <label><input type="checkbox" id="rc" style="width:auto;min-height:0" checked> ${t('recalc')}</label></div>
-  <div><label>${t('exp')}</label>${Auth.cats.map(c=>`<div class="row"><span>${esc(c.name)}</span><input style="width:150px" type="number" step="0.01" data-c="${esc(c.name)}" value="${x[c.name]||0}" oninput="Admin.recalcCF()"></div>`).join('')}</div></div>
+  <div><label>${t('exp')}</label>${Auth.cats.map(c=>`<div class="row"><span>${esc(c.name)}</span><input style="width:150px" type="number" step="0.01" data-c="${esc(c.name)}" value="${x[c.name]||0}" oninput="Admin.recalcCF()"></div>`).join('')}<label>POS Sales by category</label>${prow.map(k=>`<div class="row"><span>${esc(k)}</span><input style="width:150px" type="number" step="0.01" data-b="${esc(k)}" value="${pb[k]||0}" oninput="Admin.catSum()"></div>`).join('')}</div></div>
   <p class="err" id="err"></p><button class="btn pri" onclick="Admin.save('${date}')">${t('saveChanges')}</button>
   ${e.id?`<div class="grid" style="margin-top:10px">${e.is_locked?`<button class="btn" onclick="Admin.unlockDay('${date}')">🔓 Unlock this day</button>`:''}<button class="btn" style="color:#c0392b" onclick="Admin.clearDay('${date}')">🗑 Clear the data (keeps B/F)</button></div>`:''}`,true);this.recalcCF()},
+ catSum(){let s=0,any=false;document.querySelectorAll('[data-b]').forEach(i=>{const v=Number(i.value||0);if(v){any=true;s+=v}});if(any)$('#f_cash').value=Math.round(s*100)/100;this.recalcCF()},
  sums(){let s=0;document.querySelectorAll('[data-c]').forEach(i=>s+=Number(i.value||0));return{ex:s,cash:Number($('#f_cash').value||0),o:Number($('#f_n').value||0)}},
  recalcCF(){const m=this.sums();$('#f_cf').value=Math.round((this.bf+m.cash-m.ex+m.o)*100)/100},
  cfEdit(){const m=this.sums(),o=Number($('#f_cf').value||0)-this.bf-(m.cash-m.ex);$('#f_n').value=Math.abs(o)<.005?'':Math.round(o*100)/100},
@@ -43,7 +46,8 @@ const Admin={ok:false,apass:null,
  async unlockDay(date){try{await DB.rpc('admin_unlock_day',{p_pass:this.apass,p_branch:this.eb,p_date:date});
    alert('Unlocked. The manager can now enter data and tap Save & sync day to lock it again.');this.editor(this.eb,date)}catch(e){$('#err').textContent=e.message}},
  async save(date){if(this.cur.id&&!confirm(t('confirmUpd')))return;const exp={};document.querySelectorAll('[data-c]').forEach(i=>exp[i.dataset.c]=Number(i.value||0));
-  try{const n=$('#f_n').value;const rows=await DB.rpc('save_entry',{p_branch:this.eb,p_pass:this.apass,p_date:date,p_bf:this.bf,p_cash:Number($('#f_cash').value||0),p_card:Number($('#f_card').value||0),p_pickme:Number($('#f_pm').value||0),p_exp:exp,p_recalc:$('#rc').checked,
+  const bd={};document.querySelectorAll('[data-b]').forEach(i=>{const v=Number(i.value||0);if(v>0)bd[i.dataset.b]=v});const cash=Number($('#f_cash').value||0),bdUse=Object.keys(bd).length&&Math.abs(Object.values(bd).reduce((a,b)=>a+b,0)-cash)<.005?bd:{};
+  try{const n=$('#f_n').value;const rows=await DB.rpc('save_entry',{p_branch:this.eb,p_pass:this.apass,p_date:date,p_bf:this.bf,p_cash:cash,p_breakdown:bdUse,p_card:Number($('#f_card').value||0),p_pickme:Number($('#f_pm').value||0),p_exp:exp,p_recalc:$('#rc').checked,
     p_lock:$('#lk').checked,p_cash_out:n===''?null:Number(n),p_exp_note:this.cur.exp_note??null,p_sales_note:this.cur.sales_note??null});
    const sid=await DB.rpc('admin_branch_sheet',{p_branch:this.eb,p_pass:this.apass});
    const ok=await Sales.sync(rows,sid,this.eb,this.apass);
