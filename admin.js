@@ -29,9 +29,9 @@ const Admin={ok:false,apass:null,
   <p class="err" id="err"></p><button class="btn pri" onclick="Admin.save('${date}')">${t('saveChanges')}</button>
   ${e.id?`<div class="grid" style="margin-top:10px">${e.is_locked?`<button class="btn" onclick="Admin.unlockDay('${date}')">🔓 Unlock this day</button>`:''}<button class="btn" style="color:#c0392b" onclick="Admin.clearDay('${date}')">🗑 Clear the data (keeps B/F)</button></div>`:''}`,true);this.recalcCF()},
  catSum(){let s=0,any=false;document.querySelectorAll('[data-b]').forEach(i=>{const v=Number(i.value||0);if(v){any=true;s+=v}});if(any)$('#f_cash').value=Math.round(s*100)/100;this.recalcCF()},
- sums(){let s=0;document.querySelectorAll('[data-c]').forEach(i=>s+=Number(i.value||0));return{ex:s,cash:Number($('#f_cash').value||0),o:Number($('#f_n').value||0)}},
- recalcCF(){const m=this.sums();$('#f_cf').value=Math.round((this.bf+m.cash-m.ex+m.o)*100)/100},
- cfEdit(){const m=this.sums(),o=Number($('#f_cf').value||0)-this.bf-(m.cash-m.ex);$('#f_n').value=Math.abs(o)<.005?'':Math.round(o*100)/100},
+ sums(){let s=0;document.querySelectorAll('[data-c]').forEach(i=>s+=Number(i.value||0));return{ex:s,cash:Number($('#f_cash').value||0),card:Number($('#f_card').value||0),pm:Number($('#f_pm').value||0),o:Number($('#f_n').value||0)}},
+ recalcCF(){const m=this.sums();$('#f_cf').value=Math.round((this.bf+m.cash-m.card-m.pm-m.ex+m.o)*100)/100},
+ cfEdit(){const m=this.sums(),o=Number($('#f_cf').value||0)-this.bf-(m.cash-m.card-m.pm-m.ex);$('#f_n').value=Math.abs(o)<.005?'':Math.round(o*100)/100},
  bfAsk(){const pd=this.cur.prev_date,o=document.createElement('div');o.id='ov2';o.style.cssText='position:fixed;inset:0;background:rgba(10,18,32,.78);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px';
   o.innerHTML=`<div class="ovcard"><h2>Change B/F?</h2><p>B/F is the previous day's C/F, so it cannot be edited on this day.</p>
   <p>${pd?`To change it, go to the previous day (<b>${dlabel(pd)}</b>) and change its <b>C/F amount</b>.`:'There is no earlier day for this branch, so you can set the opening B/F here.'}</p>
