@@ -8,7 +8,7 @@ const Sales={o:null,
   <div class="row"><span>${t('card')}</span><button class="amt" id="k" ${dis} onclick="Sales.edit('k')"></button></div>
   <div class="row"><span>${t('pickme')}</span><button class="amt" id="p" ${dis} onclick="Sales.edit('p')"></button></div>
   <div class="row"><span>${t('cashOut')}</span><button class="amt" id="o" ${dis} onclick="Sales.edit('o')"></button></div>
-  ${L?'':`<div class="foot" style="margin:4px 0 0"><span></span><button data-silent="1" onclick="Sound.clear();Sales.o=null;Sales.draw()">${t('clear')} ${t('excessShort')}</button></div>`}
+  ${L?'':`<div class="foot" style="margin:4px 0 0"><span></span><button onclick="Sales.o=null;Sales.draw()">${t('clear')} ${t('excessShort')}</button></div>`}
   <div class="sum" id="sum"></div>
   <label>${t('note')}</label><textarea id="sn" style="${TA}" ${dis}>${esc(d.sales_note)}</textarea>
   <p class="err" id="err"></p>${L?'':`<button class="btn pri" id="sv" onclick="Sales.save()">${t('saveSync')}</button>`}`);this.draw()},
@@ -24,16 +24,11 @@ const Sales={o:null,
   const ok=await Sheets.send(sheetId||Auth.S.google_sheet_id,rows,cats);
   if(ok)await DB.rpc('mark_synced',{p_branch:b,p_pass:p,p_dates:rows.map(r=>r.entry_date)});return ok},
  async save(){const d=Auth.day,m=this.calc();
-  if(m.net<0){Sound.warning();if(!confirm('Card + PickMe/Uber is higher than POS Sales. Please check the figures. Save anyway?'))return}
-  if(m.cf<0){Sound.warning();if(!confirm(t('negWarn').replace('{x}',fmt(m.cf))))return}
-  const btn=$('#sv');btn.disabled=true;btn.innerHTML=Anim.spin(t('saving'));$('#err').textContent='';
-  Overlay.syncing('Saving cashbook…');
+  if(m.net<0&&!confirm('Card + PickMe/Uber is higher than POS Sales. Please check the figures. Save anyway?'))return;
+  if(m.cf<0&&!confirm(t('negWarn').replace('{x}',fmt(m.cf))))return;
+  $('#sv').disabled=true;$('#sv').classList.add('busy');$('#sv').textContent=t('saving');
   try{const rows=await DB.rpc('save_entry',{p_branch:Auth.S.branch_code,p_pass:Auth.pass,p_date:Auth.date,p_bf:d.bf_amount,p_cash:this.c,p_breakdown:this.pos,p_card:this.k,p_pickme:this.p,p_exp:d.expenses_json||{},
     p_lock:true,p_cash_out:this.o,p_exp_note:d.exp_note??null,p_sales_note:$('#sn').value});
-   Overlay.updateSync('Syncing to Google Sheet…');
-   const ok=await this.sync(rows);
-   await Overlay.hideSync();
-   if(!ok)alert(t('pendMsg')+(Sheets.lastError?'\n\nReason: '+Sheets.lastError:''));
-   Overlay.done(rows[0])}
-  catch(e){await Overlay.hideSync();Sound.error();$('#err').textContent=t('notSaved')+e.message;btn.disabled=false;btn.textContent=t('saveSync');Anim.shake('#sv',null,'#err')}}
+   const ok=await this.sync(rows);if(!ok)alert(t('pendMsg')+(Sheets.lastError?'\n\nReason: '+Sheets.lastError:''));Overlay.done(rows[0])}
+  catch(e){$('#err').textContent=t('notSaved')+e.message;$('#sv').disabled=false;$('#sv').classList.remove('busy');$('#sv').textContent=t('saveSync')}}
 };

@@ -3,4 +3,4 @@ const CFG={SUPABASE_URL:'https://qcdjdrnwwcujdsphebkx.supabase.co',ANON_KEY:'sb_
 const $=(s,r=document)=>r.querySelector(s);
 const fmt=n=>'Rs. '+Number(n||0).toLocaleString('en-LK');
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
-const view=(html,wide)=>{const a=$('#app');a.className='app'+(wide?' wide':'');a.innerHTML=html;window.scrollTo(0,0)};
+const view=(html,wide)=>{const a=$('#app');a.className='app'+(wide?' wide':'');a.innerHTML=html};

@@ -5,17 +5,13 @@ const Admin={ok:false,apass:null,
   <h2>${t('look')}</h2>${Settings.seg('mode',[['light',t('light')],['dark',t('dark')],['system',t('system')]])}
   <h2>${t('size')}</h2>${Settings.seg('size',[['normal',t('normal')],['large',t('large')],['xl',t('xl')]])}
   <h2>${t('sound')}</h2>${Settings.seg('sound',[['on','On'],['off','Off']])}
+  <h2>Light effects</h2>${Settings.seg('fx',[['off','Off'],['soft','Soft'],['show','Show']])}
   <h2>Support</h2>${Support.btn()}
-  <h2>${t('admin')}</h2>${this.ok?'<div id="usage" style="margin-bottom:12px"></div>':''}${this.ok?`<div class="grid admin-tools"><button class="btn" onclick="Admin.dash()">${t('dash')}</button><button class="btn" onclick="Admin.editor()">${t('editEntries')}</button>
+  <h2>${t('admin')}</h2>${this.ok?'<div id="usage" style="margin-bottom:12px"></div>':''}${this.ok?`<div class="grid"><button class="btn" onclick="Admin.dash()">${t('dash')}</button><button class="btn" onclick="Admin.preview()">Preview looks</button><button class="btn" onclick="Admin.seasons()">Seasons &amp; festivals</button><button class="btn" onclick="Admin.editor()">${t('editEntries')}</button>
   <button class="btn" onclick="Admin.cats()">${t('manageCats')}</button><button class="btn" onclick="Admin.scats()">Manage sales categories</button><button class="btn" onclick="Admin.audit()">${t('audit')}</button>
   <button class="btn" onclick="Admin.exportUi()">${t('exportCsv')}</button><button class="btn" onclick="Admin.passUi()">${t('passcodes')}</button></div>`
-  :`<div id="apbox" style="display:flex;gap:8px"><input id="ap" type="password" placeholder="${t('adminPass')}"><button class="btn" style="width:110px;text-align:center" onclick="const p=$('#ap');p.type=p.type=='password'?'text':'password'">${t('show')}</button></div><p class="err" id="err"></p><button class="btn pri" id="ago" onclick="Admin.login()">${t('adminLogin')}</button>`}`);
-  if(this.ok)this.usage();else{$('#ap').addEventListener('keydown',e=>e.key=='Enter'&&Admin.login())}},
- async login(){const btn=$('#ago'),pw=$('#ap').value;btn.disabled=true;btn.innerHTML=Anim.spin(t('loading'));$('#err').textContent='';
-  try{const v=await DB.rpc('verify_admin_login',{p_passcode:pw});
-   if(!v){Sound.error();$('#err').textContent=t('adminWrong');btn.disabled=false;btn.textContent=t('adminLogin');Anim.shake('#apbox','#ap','#err');return}
-   this.ok=true;this.apass=pw;await Overlay.adminWelcome();this.screen()}
-  catch(e){Sound.error();$('#err').textContent=e.message;btn.disabled=false;btn.textContent=t('adminLogin');Anim.shake('#apbox','#ap','#err')}},
+  :`<input id="ap" type="password" placeholder="${t('adminPass')}"><p class="err" id="err"></p><button class="btn pri" onclick="Admin.login()">${t('adminLogin')}</button>`}`);if(this.ok)this.usage()},
+ async login(){try{const v=await DB.rpc('verify_admin_login',{p_passcode:$('#ap').value});if(!v){Sound.error();FX.shake($('#ap'));$('#err').textContent=t('adminWrong');return}this.ok=true;this.apass=$('#ap').value;FX.adminOk();this.screen()}catch(e){$('#err').textContent=e.message}},
  async editor(b=Auth.S.branch_code,date=Auth.date){Lang.redraw=()=>Admin.editor(b,date);
   const e=await DB.rpc('get_entry',{p_branch:b,p_pass:this.apass,p_date:date});this.cur=e;this.eb=b;this.bf=Number(e.bf_amount);const x=e.expenses_json||{};
   const sc=await DB.salesCats(),bt=(Auth.all.find(r=>r.branch_code==b)||{}).sale_type||'restaurant',kinds=bt=='both'?['restaurant','bakery']:[bt],pb=e.pos_breakdown||{},prow=[];
@@ -44,19 +40,19 @@ const Admin={ok:false,apass:null,
  bfBack(){const o=document.getElementById('ov2');o&&o.remove()},
  bfGo(){this.bfBack();const pd=this.cur.prev_date;if(pd)return this.editor(this.eb,pd);
   const v=prompt('Opening B/F amount',this.bf);if(v!==null&&v.trim()!==''&&!isNaN(Number(v))){this.bf=Number(v);$('#bfb').textContent=fmt(this.bf)+' ✎';this.recalcCF()}},
- async clearDay(date){Sound.warning();if(!confirm('Clear ALL data for '+dlabel(date)+'? B/F stays the same. Expenses, sales and notes become empty.'))return;
-  Sound.clear();try{const rows=await DB.rpc('admin_clear_day',{p_pass:this.apass,p_branch:this.eb,p_date:date});
+ async clearDay(date){if(!confirm('Clear ALL data for '+dlabel(date)+'? B/F stays the same. Expenses, sales and notes become empty.'))return;
+  try{const rows=await DB.rpc('admin_clear_day',{p_pass:this.apass,p_branch:this.eb,p_date:date});
    const sid=await DB.rpc('admin_branch_sheet',{p_branch:this.eb,p_pass:this.apass});const ok=await Sales.sync(rows,sid,this.eb,this.apass);
-   if(ok)Sound.syncDone();alert(ok?'Day cleared. B/F is unchanged.':'Day cleared. Sheet sync is pending.');this.editor(this.eb,date)}catch(e){$('#err').textContent=e.message}},
+   alert(ok?'Day cleared. B/F is unchanged.':'Day cleared. Sheet sync is pending.');this.editor(this.eb,date)}catch(e){$('#err').textContent=e.message}},
  async unlockDay(date){try{await DB.rpc('admin_unlock_day',{p_pass:this.apass,p_branch:this.eb,p_date:date});
-   Sound.lock();alert('Unlocked. The manager can now enter data and tap Save & sync day to lock it again.');this.editor(this.eb,date)}catch(e){$('#err').textContent=e.message}},
- async save(date){if(this.cur.id){Sound.warning();if(!confirm(t('confirmUpd')))return}const exp={};document.querySelectorAll('[data-c]').forEach(i=>exp[i.dataset.c]=Number(i.value||0));
+   alert('Unlocked. The manager can now enter data and tap Save & sync day to lock it again.');this.editor(this.eb,date)}catch(e){$('#err').textContent=e.message}},
+ async save(date){if(this.cur.id&&!confirm(t('confirmUpd')))return;const exp={};document.querySelectorAll('[data-c]').forEach(i=>exp[i.dataset.c]=Number(i.value||0));
   const bd={};document.querySelectorAll('[data-b]').forEach(i=>{const v=Number(i.value||0);if(v>0)bd[i.dataset.b]=v});const cash=Number($('#f_cash').value||0),bdUse=Object.keys(bd).length&&Math.abs(Object.values(bd).reduce((a,b)=>a+b,0)-cash)<.005?bd:{};
   try{const n=$('#f_n').value;const rows=await DB.rpc('save_entry',{p_branch:this.eb,p_pass:this.apass,p_date:date,p_bf:this.bf,p_cash:cash,p_breakdown:bdUse,p_card:Number($('#f_card').value||0),p_pickme:Number($('#f_pm').value||0),p_exp:exp,p_recalc:$('#rc').checked,
     p_lock:$('#lk').checked,p_cash_out:n===''?null:Number(n),p_exp_note:this.cur.exp_note??null,p_sales_note:this.cur.sales_note??null});
    const sid=await DB.rpc('admin_branch_sheet',{p_branch:this.eb,p_pass:this.apass});
    const ok=await Sales.sync(rows,sid,this.eb,this.apass);
-   if(ok)Sound.syncDone();alert(ok?t('savedSynced'):t('savedPending'));this.editor(this.eb,date)}catch(e){$('#err').textContent=e.message}},
+   alert(ok?t('savedSynced'):t('savedPending'));this.editor(this.eb,date)}catch(e){$('#err').textContent=e.message}},
  async cats(){Lang.redraw=()=>Admin.cats();const all=await DB.categories(true);
   view(`<div class="top"><h1>${t('categories')}</h1><button class="btn" style="width:auto" onclick="Admin.screen()">${t('back')}</button></div>
   ${all.map(c=>`<div class="row"><input id="n${c.id}" value="${esc(c.name)}"><button class="btn" style="width:120px;text-align:center" onclick="Admin.catSave(${c.id},${!c.is_active})">${c.is_active?t('hide'):t('showC')}</button>

@@ -7,18 +7,16 @@ const Auth={S:null,secret:null,pass:null,date:null,
  pickRegion(r){view(this.head(t('branchIn',r))+`<div class="grid">${this.all.filter(b=>b.region==r).map(b=>`<button class="btn" onclick="Auth.pickBranch('${b.branch_code}')">${b.branch_name}</button>`).join('')}</div>
   <p><button class="btn" onclick="Auth.show()">${t('back')}</button></p>`)},
  pickBranch(code){this.b=this.all.find(x=>x.branch_code==code);
-  view(this.head(this.b.branch_name)+`<label>${t('pass')}</label><div id="pwbox" style="display:flex;gap:8px"><input id="pw" type="password" autocomplete="off">
+  view(this.head(this.b.branch_name)+`<label>${t('pass')}</label><div style="display:flex;gap:8px"><input id="pw" type="password" autocomplete="off">
   <button class="btn" style="width:110px;text-align:center" onclick="const p=$('#pw');p.type=p.type=='password'?'text':'password'">${t('show')}</button></div>
   <p class="err" id="err"></p><button class="btn pri" id="go" onclick="Auth.login()">${t('login')}</button>
   <p><button class="btn" onclick="Auth.pickRegion('${this.b.region}')">${t('back')}</button></p>`);
-  const p=$('#pw');p.addEventListener('keydown',e=>e.key=='Enter'&&Auth.login());setTimeout(()=>p.focus(),60)},
- async login(){const pw=$('#pw').value,btn=$('#go');btn.disabled=true;btn.innerHTML=Anim.spin(t('loading'));$('#err').textContent='';
+  $('#pw').addEventListener('keydown',e=>e.key=='Enter'&&Auth.login())},
+ async login(){const pw=$('#pw').value;$('#go').disabled=true;
   try{const s=await DB.rpc('verify_branch_login',{p_branch_code:this.b.branch_code,p_passcode:pw});
-   if(!s){Sound.error();$('#err').textContent=t('wrong');btn.disabled=false;btn.textContent=t('login');Anim.shake('#pwbox','#pw','#err');return}
-   this.S=s;this.secret=s.apps_script_secret;this.pass=pw;this.date=null;this.persist();Idle.reset();
-   const w=Overlay.welcome(s.branch_name);
-   await Promise.all([w,this.home()])}
-  catch(e){Sound.error();$('#err').textContent=e.message;btn.disabled=false;btn.textContent=t('login');Anim.shake('#pwbox','#pw','#err')}},
+   if(!s){Sound.error();FX.shake($('#pw'));$('#err').textContent=t('wrong');$('#go').disabled=false;return}
+   this.S=s;this.secret=s.apps_script_secret;this.pass=pw;this.date=null;this.persist();Idle.reset();FX.welcome(s.branch_name);Sky.sweep();await this.home()}
+  catch(e){$('#err').textContent=e.message;$('#go').disabled=false}},
  async home(pick){Lang.redraw=null;const td=await DB.rpc('server_today',{});this.today=td;this.cats=await DB.categories();
   const days=[...Array(7)].map((_,i)=>addDays(td,i-6)),B=this.S.branch_code;
   const hist=await DB.rpc('get_history',{p_branch:B,p_pass:this.pass,p_days:7}),locked=new Set(hist.filter(r=>r.is_locked).map(r=>r.entry_date));
@@ -29,7 +27,7 @@ const Auth={S:null,secret:null,pass:null,date:null,
   this.contacts=(await DB.rpc('get_contacts',{p_branch:B,p_pass:this.pass}).catch(()=>[]))||[];
   const d=this.day,pend=d.id&&!d.synced_to_sheet;
   const wd=s=>new Date(s+'T00:00:00Z').toLocaleDateString('en-GB',{weekday:'short',timeZone:'UTC'}),dn=s=>Number(s.slice(8));
-  view(`<div class="top"><div><h1 style="margin:0">${this.S.branch_name}</h1><small>${dlabel(this.date)}${this.date==td?'':' (not today)'}</small></div><span class="pill">${t('bf')} ${fmt(d.bf_amount)}</span></div>
+  view(`<div class="top hometop"><div><small>${Sky.greet()}</small><h1 style="margin:0">${this.S.branch_name}</h1><small>${dlabel(this.date)}${this.date==td?'':' (not today)'}</small></div><span class="pill">${t('bf')} ${fmt(d.bf_amount)}</span></div>
   <p style="margin:14px 0 6px;color:var(--mute)">${t('pickDate')}</p>
   <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px">${days.map(x=>{const L=locked.has(x);return `<button class="dbtn${x==this.date?' on':''}" ${L?'disabled':''} onclick="Auth.home('${x}')"><small>${wd(x)}</small><b>${dn(x)}</b><span>${L?'🔒':'&nbsp;'}</span></button>`}).join('')}</div>
   ${d.is_locked?`<p class="err" style="font-weight:600;margin-top:14px">🔒 ${t('locked')}</p>`:''}
@@ -45,10 +43,7 @@ const Auth={S:null,secret:null,pass:null,date:null,
   try{const h=await DB.rpc('get_history',{p_branch:this.S.branch_code,p_pass:this.pass,p_days:7});const p=h.filter(r=>!r.synced_to_sheet);
    if(!p.length)return true;const ok=await Sales.sync(p.reverse());
    if(ok){const s=$('#syncst');s&&(s.textContent=t('synced'));const b=$('#syncbtn');b&&b.remove()}return ok}catch(e){return false}},
- async syncNow(){const b=$('#syncbtn');if(b){b.disabled=true;b.textContent=t('syncing')}Overlay.syncing('Syncing to Google Sheet…');
-  const ok=await this.syncPending();await Overlay.hideSync();
-  if(ok){Sound.syncDone();Overlay.toast('Synced to Google Sheet ✓')}
-  else{Sound.error();if(b){b.disabled=false;b.textContent=t('syncNow')}alert('Google Sheet not updated.'+(Sheets.lastError?'\n\nReason: '+Sheets.lastError:''))}},
+ async syncNow(){const b=$('#syncbtn');if(b){b.disabled=true;b.textContent=t('syncing')}const ok=await this.syncPending();if(ok)FX.toast('Synced to Google Sheet ✓');if(!ok&&b){b.disabled=false;b.textContent=t('syncNow');alert('Google Sheet not updated.'+(Sheets.lastError?'\n\nReason: '+Sheets.lastError:''))}},
  persist(){try{sessionStorage.setItem('cb_sess',JSON.stringify({S:this.S,pass:this.pass,date:this.date,t:Date.now()}))}catch(e){}},
  touch(){try{const s=sessionStorage.getItem('cb_sess');if(s&&this.S){const o=JSON.parse(s);o.t=Date.now();sessionStorage.setItem('cb_sess',JSON.stringify(o))}}catch(e){}},
  async start(){try{const s=JSON.parse(sessionStorage.getItem('cb_sess')||'null');

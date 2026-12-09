@@ -9,15 +9,9 @@ const Expenses={sel:null,
   <button class="amt" ${this.L?'disabled':''} onclick="Expenses.edit(${esc(JSON.stringify(c.name))})">${fmt(this.e[c.name])}</button></div>`).join('');
   const x=$('#tot');x&&(x.textContent=t('total')+' '+fmt(this.total()))},
  edit(n){this.sel=n;this.draw();Keypad.open(tc(n),this.e[n],(v,done)=>{this.e[n]=v;if(done)this.sel=null;this.draw()})},
- async save(){const btn=$('#sv');btn.disabled=true;btn.innerHTML=Anim.spin(t('saving'));const d=Auth.day;
-  Overlay.syncing('Saving expenses…');
+ async save(){$('#sv').disabled=true;$('#sv').classList.add('busy');$('#sv').textContent=t('saving');const d=Auth.day;
   try{const rows=await DB.rpc('save_entry',{p_branch:Auth.S.branch_code,p_pass:Auth.pass,p_date:Auth.date,p_bf:d.bf_amount,p_cash:d.pos_cash_sale||0,p_breakdown:d.pos_breakdown||{},p_card:d.card_sale||0,p_exp:this.e,
     p_lock:false,p_cash_out:d.cash_out??null,p_pickme:d.pickme_sale||0,p_exp_note:$('#xn').value,p_sales_note:d.sales_note??null});
-   Overlay.updateSync('Syncing to Google Sheet…');
-   const ok=await Sales.sync(rows);
-   await Overlay.hideSync();
-   if(!ok)alert(t('pendMsg')+(Sheets.lastError?'\n\nReason: '+Sheets.lastError:''));
-   Sound.syncDone();Overlay.toast(ok?'Expenses saved & synced ✓':'Expenses saved (sync pending)');
-   await Auth.home()}
-  catch(e){await Overlay.hideSync();Sound.error();alert(t('notSaved')+e.message);btn.disabled=false;btn.textContent=t('saveExp')}}
+   const ok=await Sales.sync(rows);if(!ok)alert(t('pendMsg')+(Sheets.lastError?'\n\nReason: '+Sheets.lastError:''));Sound.success();FX.toast('Expenses saved ✓');await Auth.home()}
+  catch(e){alert(t('notSaved')+e.message);$('#sv').disabled=false;$('#sv').classList.remove('busy');$('#sv').textContent=t('saveExp')}}
 };
