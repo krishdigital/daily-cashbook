@@ -60,8 +60,8 @@ Object.assign(Admin,{
 .season .emo{font-size:26px;line-height:1}.season .sw{transform-origin:50% 0;animation:sway 3.5s ease-in-out infinite alternate}
 .season .lamp{bottom:6px;font-size:18px;transform:translateX(-50%);animation:flick 1.8s ease-in-out infinite alternate;text-shadow:0 0 12px rgba(255,170,60,.9)}
 @keyframes flick{from{filter:brightness(.85)}to{filter:brightness(1.25)}}
-.season .ltn{bottom:-30px;width:16px;height:22px;border-radius:6px 6px 4px 4px;box-shadow:0 0 14px 4px rgba(255,210,120,.65);opacity:.9;animation:rise linear infinite}
-@keyframes rise{to{transform:translateY(-300px) translateX(14px)}}
+.season .ltn{bottom:-30px;width:16px;height:22px;border-radius:6px 6px 4px 4px;box-shadow:0 0 14px 4px rgba(255,210,120,.65);opacity:.9;animation:ltnrise linear infinite}
+@keyframes ltnrise{to{transform:translateY(-300px) translateX(14px)}}
 .season .halo{inset:0;background:radial-gradient(circle at 50% 100%,rgba(255,214,120,.28),transparent 65%)}
 .season .hrt{color:#ff5c8a;font-size:16px}.season .hrt.tr{bottom:-12px;animation:rise2 linear infinite}.season .hrt.st{opacity:.6}@keyframes rise2{to{transform:translateY(-260px) rotate(12deg)}}
 .season .tint{inset:0;background:rgba(70,90,120,.2)}.season .drop{top:-14px;width:1.5px;height:14px;background:linear-gradient(transparent,rgba(190,215,255,.9));animation:rainf linear infinite}@keyframes rainf{to{transform:translateY(300px)}}
