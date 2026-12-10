@@ -145,24 +145,7 @@ const Auth = {
     const todayCard = `<div class="float-card today-card">
       <div class="tc-top">
         <div>
-          <span class="tc-kicker">TODAY'S CASHBOOK</span>
-          <div class="tc-date">${dlabel(this.date)}${this.date == td ? '' : ' <small>(Past date)</small>'}</div>
-        </div>
-        <span class="pill">${t('bf')} ${fmt(d.bf_amount)}</span>
-      </div>
-      <div class="tc-badges">
-        <span class="badge ${hasExp ? 'ok' : ''}">Expenses ${hasExp ? '✓' : '·'}</span>
-        <span class="badge ${hasSales ? 'ok' : ''}">Sales ${d.is_locked ? '✓' : (hasSales ? 'In progress' : 'Pending')}</span>
-        <span class="badge ${isSynced ? 'ok' : ''}">${isSynced ? 'Synced ✓' : 'Sync pending'}</span>
-      </div>
-      <div class="tc-foot">
-        <span>${t('lastSaved')}: <b>${savedTime}</b></span>
-        <span class="tc-cf">C/F: <b>${fmt(d.cf_amount)}</b></span>
-      </div>
-    </div>`;
-
-    const checklistCard = `<div class="card-solid checklist-card">
-      <h2 style="margin:0 0 12px">Today's checklist</h2>
+          <span class="tc-kicker">TODAY'S CASHBOOK</span>\n          <div class="tc-date">${dlabel(this.date)}${this.date == td ? '' : ' <small>(Past date)</small>'}</div>\n        </div>\n        <span class="pill">${t('bf')} ${fmt(d.bf_amount)}</span>\n      </div>\n      <div class="tc-badges">\n        <span class="badge ${hasExp ? 'ok' : ''}">Expenses ${hasExp ? '✓' : '·'}</span>\n        <span class="badge ${hasSales ? 'ok' : ''}">Sales ${d.is_locked ? '✓' : (hasSales ? 'In progress' : 'Pending')}</span>\n        <span class="badge ${isSynced ? 'ok' : ''}">${isSynced ? 'Synced ✓' : 'Sync pending'}</span>\n      </div>\n      <div class="tc-foot">\n        <span>${t('lastSaved')}: <b>${savedTime}</b></span>\n        <span class="tc-cf">C/F: <b>${fmt(d.cf_amount)}</b></span>\n      </div>\n    </div>`;\n\n    const checklistCard = `<div class="card-solid checklist-card">\n      <h2 style="margin:0 0 12px">Today's checklist</h2>
       <div class="timeline">
         <div class="tl-item ${hasExp ? 'done' : 'active'}" onclick="Expenses.screen()">
           <div class="tl-badge">${hasExp ? ICO.check() : ICO.exp()}</div>
@@ -279,9 +262,7 @@ const Auth = {
     if (!ok && b) {
       b.disabled = false;
       b.textContent = t('syncNow');
-      alert('Google Sheet not updated.' + (Sheets.lastError ? '
-
-Reason: ' + Sheets.lastError : ''));
+      alert('Google Sheet not updated.' + (Sheets.lastError ? '\n\nReason: ' + Sheets.lastError : ''));
     }
   },
   persist() {

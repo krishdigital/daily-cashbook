@@ -44,11 +44,7 @@ const Notify = {
     const body = [`*POS Sales: ${m(d.pos_cash_sale)}*`];
     if (full) body.push(`Card: ${m(d.card_sale)}`, `PickMe/Uber: ${m(d.pickme_sale)}`, `Net Cash Sale: ${m(d.net_cash_sale)}`, `Expenses: ${m(d.total_expenses)}`, `B/F: ${m(d.bf_amount)}`);
     body.push(es, `*C/F: ${m(d.cf_amount)}*`);
-    return head.join('
-') + '
-
-' + body.join('
-');
+    return head.join('\n') + '\n\n' + body.join('\n');
   },
   buttons(d, on) {
     const c = this.list();

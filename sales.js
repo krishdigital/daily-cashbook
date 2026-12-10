@@ -87,9 +87,7 @@ const Sales = {
         p_sales_note: $('#sn').value
       });
       const ok = await this.sync(rows);
-      if (!ok) alert(t('pendMsg') + (Sheets.lastError ? '
-
-Reason: ' + Sheets.lastError : ''));
+      if (!ok) alert(t('pendMsg') + (Sheets.lastError ? '\n\nReason: ' + Sheets.lastError : ''));
       Overlay.done(rows[0]);
     } catch (e) {
       $('#err').textContent = t('notSaved') + e.message;

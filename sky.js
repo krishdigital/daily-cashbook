@@ -259,4 +259,4 @@ Object.assign(Admin, {
     </div></div>`);
     Sky.screen();
   }
-}); });
+});

@@ -55,9 +55,7 @@ const Expenses = {
         p_exp_note: $('#xn').value, p_sales_note: d.sales_note ?? null
       });
       const ok = await Sales.sync(rows);
-      if (!ok) alert(t('pendMsg') + (Sheets.lastError ? '
-
-Reason: ' + Sheets.lastError : ''));
+      if (!ok) alert(t('pendMsg') + (Sheets.lastError ? '\n\nReason: ' + Sheets.lastError : ''));
       Sound.success();
       FX.toast('Expenses saved ✓');
       await Auth.home();
