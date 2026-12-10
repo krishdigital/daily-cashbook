@@ -5,9 +5,12 @@ const Settings = {
       mode: 'system',
       size: 'normal',
       sound: 'on',
+      haptic: 'on',
       fx: 'soft',
       ...JSON.parse(localStorage.getItem('cb_set') || '{}')
     };
+    // one-time reset to the new orange look
+    if (localStorage.getItem('cb_ui') !== '2') { this.s.accent = 'orange'; localStorage.setItem('cb_ui', '2'); localStorage.setItem('cb_set', JSON.stringify(this.s)); }
     this.apply();
   },
   apply() {

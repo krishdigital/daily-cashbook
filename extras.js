@@ -5,7 +5,7 @@ const History = {
     const top = `<div class="top"><h1>${t('history')}</h1><button class="btn" style="width:auto" onclick="Auth.home()">${t('back')}</button></div>`;
     view(top + `<div class="card-solid"><p>${t('loading')}</p></div>`);
     try {
-      const rows = await DB.rpc('get_history', { p_branch: Auth.S.branch_code, p_pass: Auth.pass, p_days: 7 });
+      const rows = await DB.rpc('get_history', { p_branch: Auth.S.branch_code, p_pass: Auth.pass, p_days: 31 });
       view(top + (rows.length ? `<div class="hist-timeline">${rows.map(r => `
         <div class="ht-item">
           <div class="ht-dot ${r.is_locked ? 'locked' : ''}">${r.is_locked ? ICO.lock() : ICO.hist()}</div>

@@ -137,7 +137,7 @@ const Sky = {
     const isDark = this.dark();
     return `<button id="skyModeBtn" class="sky-toggle ${isDark ? 'is-dark' : ''}" onclick="Settings.toggleMode()" title="Switch Light / Dark theme" aria-label="Toggle Light or Dark mode">
       <span class="st-icon">${isDark ? ICO.moon() : ICO.sun()}</span>
-      <span class="st-dot"></span>
+      <span class="st-lbl">${isDark ? 'Night' : 'Day'}<span class="st-more"> Mode</span></span>
     </button>`;
   },
   calc() {

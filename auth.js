@@ -1,3 +1,87 @@
+const Haptic = {
+  el: null,
+  tick(ms = 8) {
+    if (Settings.s.haptic === 'off') return;
+    try {
+      if (navigator.vibrate) { navigator.vibrate(ms); return; }
+      // iPhone Safari (iOS 17.4+): toggling a hidden switch gives a light tap (best effort)
+      if (!this.el) {
+        const l = document.createElement('label');
+        l.setAttribute('aria-hidden', 'true');
+        l.style.cssText = 'position:fixed;left:-99px;top:-99px;opacity:0;pointer-events:none';
+        l.innerHTML = '<input type="checkbox" switch>';
+        document.body.appendChild(l);
+        this.el = l;
+      }
+      this.el.click();
+    } catch (e) {}
+  }
+};
+
+// Horizontally scrollable date strip: 1st of the month -> today, with scroll tick sound + vibration
+const DateStrip = {
+  keep: null, idx: -1, last: 0,
+  month: d => new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }),
+  near(el, items) {
+    const c = el.scrollLeft + el.clientWidth / 2;
+    let best = 0, bd = 1e9;
+    items.forEach((b, i) => { const d = Math.abs(b.offsetLeft + b.offsetWidth / 2 - c); if (d < bd) { bd = d; best = i; } });
+    return best;
+  },
+  init() {
+    const el = document.getElementById('dstrip');
+    if (!el) return;
+    const items = [...el.querySelectorAll('.dbtn')];
+    const sel = el.querySelector('.dbtn.on') || items[items.length - 1];
+    if (this.keep != null) el.scrollLeft = this.keep;
+    else if (sel) el.scrollLeft = sel.offsetLeft - (el.clientWidth - sel.offsetWidth) / 2;
+    this.keep = null;
+    this.idx = this.near(el, items);
+    let raf = 0;
+    el.addEventListener('scroll', () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => { raf = 0; this.onScroll(el, items); });
+    }, { passive: true });
+    el.addEventListener('wheel', e => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      const max = el.scrollWidth - el.clientWidth;
+      if ((e.deltaY > 0 && el.scrollLeft < max) || (e.deltaY < 0 && el.scrollLeft > 0)) {
+        el.scrollLeft += e.deltaY;
+        e.preventDefault();
+      }
+    }, { passive: false });
+  },
+  onScroll(el, items) {
+    const i = this.near(el, items);
+    if (i === this.idx) return;
+    this.idx = i;
+    const m = document.getElementById('stripMonth');
+    if (m && items[i]) m.textContent = this.month(items[i].dataset.d);
+    this.feel();
+  },
+  feel() {
+    const n = Date.now();
+    if (n - this.last < 35) return;
+    this.last = n;
+    Haptic.tick(6);
+    if (typeof Sound !== 'undefined' && Sound.on() && Sound.ctx) Sound.tone(1500, .02, .035);
+  },
+  pick(x, center) {
+    const el = document.getElementById('dstrip');
+    this.keep = center || !el ? null : el.scrollLeft;
+    Haptic.tick(12);
+    if (typeof Sound !== 'undefined') Sound.tick();
+    Auth.home(x);
+  },
+  today() {
+    const el = document.getElementById('dstrip');
+    if (!el) return;
+    const b = el.querySelector('[data-d="' + Auth.today + '"]');
+    if (b && !b.disabled && Auth.date !== Auth.today) return this.pick(Auth.today, true);
+    el.scrollTo({ left: el.scrollWidth, behavior: 'smooth' });
+  }
+};
+
 const Auth = {
   S: null, secret: null, pass: null, date: null, tab: 'home',
   renderNav(active) {
@@ -6,6 +90,8 @@ const Auth = {
     if (!nav) return;
     if (!this.S) { nav.innerHTML = ''; nav.style.display = 'none'; return; }
     nav.style.display = '';
+    const nm = this.S.branch_name || '';
+    const brand = (nm.match(/\d{2,}/) || [nm.split(/\s+/).map(w => w[0]).join('').slice(0, 3).toUpperCase() || 'Rs'])[0];
     const items = [
       { id: 'home', label: 'Home', ico: ICO.home(), fn: 'Auth.home()' },
       { id: 'exp', label: t('exp'), ico: ICO.exp(), fn: 'Expenses.screen()' },
@@ -13,7 +99,7 @@ const Auth = {
       { id: 'set', label: t('set'), ico: ICO.set(), fn: 'Admin.screen()' }
     ];
     nav.innerHTML = `
-      <div class="nav-brand" title="${esc(this.S.branch_name)}">Rs</div>
+      <div class="nav-brand" title="${esc(this.S.branch_name)}">${esc(brand)}</div>
       <div class="nav-items">
         ${items.map(it => `<button class="nav-btn ${this.tab === it.id ? 'active' : ''}" onclick="${it.fn}">
           <span class="nav-ico">${it.ico}</span>
@@ -125,9 +211,14 @@ const Auth = {
     const td = await DB.rpc('server_today', {});
     this.today = td;
     this.cats = await DB.categories();
-    const days = [...Array(7)].map((_, i) => addDays(td, i - 6)), B = this.S.branch_code;
-    const hist = await DB.rpc('get_history', { p_branch: B, p_pass: this.pass, p_days: 7 });
+    const B = this.S.branch_code;
+    // Date strip runs from the 1st of this month (or the last 7 days, whichever reaches further back) up to today
+    const first = td.slice(0, 8) + '01', s7 = addDays(td, -6), start = first < s7 ? first : s7;
+    const days = [];
+    for (let x = start; x <= td; x = addDays(x, 1)) days.push(x);
+    const hist = await DB.rpc('get_history', { p_branch: B, p_pass: this.pass, p_days: days.length });
     const locked = new Set(hist.filter(r => r.is_locked).map(r => r.entry_date));
+    const saved = new Set(hist.map(r => r.entry_date));
     if (pick) this.date = pick;
     if (!this.date || !days.includes(this.date)) this.date = [...days].reverse().find(d => !locked.has(d)) || td;
     this.day = await DB.rpc('get_entry', { p_branch: B, p_pass: this.pass, p_date: this.date });
@@ -142,22 +233,27 @@ const Auth = {
     const isSynced = Boolean(d.id && d.synced_to_sheet);
     const savedTime = d.last_saved ? colTime(d.last_saved, { hour: 'numeric', minute: '2-digit' }) : 'Not saved yet';
 
+    const long = s => new Date(s + 'T00:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+    const nEnt = Object.values(d.expenses_json || {}).filter(v => Number(v) > 0).length;
+    const isToday = this.date == td;
+
     const todayCard = `<div class="float-card today-card">
       <div class="tc-top">
         <div>
-          <span class="tc-kicker">TODAY'S CASHBOOK</span>
-          <div class="tc-date">${dlabel(this.date)}${this.date == td ? '' : ' <small>(Past date)</small>'}</div>
+          <span class="tc-kicker">ACTIVE CASHBOOK DATE</span>
+          <div class="tc-date">${long(this.date)}${isToday ? '' : ' <small>(Past date)</small>'}</div>
         </div>
-        <span class="pill">${t('bf')} ${fmt(d.bf_amount)}</span>
+        <span class="shift-pill ${d.is_locked ? 'closed' : ''}"><i></i>${d.is_locked ? 'Shift Closed' : 'Open Shift'}</span>
       </div>
       <div class="tc-badges">
-        <span class="badge ${hasExp ? 'ok' : ''}">Expenses ${hasExp ? '✓' : '·'}</span>
-        <span class="badge ${hasSales ? 'ok' : ''}">Sales ${d.is_locked ? '✓' : (hasSales ? 'In progress' : 'Pending')}</span>
-        <span class="badge ${isSynced ? 'ok' : ''}">${isSynced ? 'Synced ✓' : 'Sync pending'}</span>
+        <span class="badge ${hasExp ? 'ok' : ''}">${hasExp ? ICO.check() : ''}Expenses ${hasExp ? fmt(d.total_expenses) : 'pending'}</span>
+        <span class="badge ${d.is_locked ? 'ok' : 'warn'}">${d.is_locked ? ICO.check() : '<i class="bdot"></i>'}Sales ${d.is_locked ? 'Closed' : (hasSales ? 'In progress' : 'Pending')}</span>
+        <span class="badge">${t('bf')} ${fmt(d.bf_amount)}</span>
+        <span class="badge">${t('cf')}: ${fmt(d.cf_amount)}</span>
       </div>
       <div class="tc-foot">
         <span>${t('lastSaved')}: <b>${savedTime}</b></span>
-        <span class="tc-cf">C/F: <b>${fmt(d.cf_amount)}</b></span>
+        <span class="tc-sync ${isSynced ? 'ok' : ''}">${isSynced ? 'Sheet Synced' : 'Sync pending'}</span>
       </div>
     </div>`;
 
@@ -193,50 +289,50 @@ const Auth = {
 
     view(`<div class="hero-screen home-layout">
       <div class="home-main">
-        ${this.heroHeader(Sky.greet(), this.S.branch_name, `${this.S.region} Branch`)}
-        ${todayCard}
-
-        <div class="date-strip">
-          ${days.map(x => {
-            const L = locked.has(x);
-            return `<button class="dbtn${x == this.date ? ' on' : ''}" ${L ? 'disabled' : ''} onclick="Auth.home('${x}')">
-              <small>${wd(x)}</small><b>${dn(x)}</b><span>${L ? '🔒' : '•'}</span>
-            </button>`;
-          }).join('')}
+        <div class="hero-head home-hero">
+          <div class="hero-text">
+            <span class="loc-pill">${ICO.pin()} ${esc(this.S.region)} Branch</span>
+            <h1 class="hero-title">${Sky.greet()}, ${esc(this.S.branch_name)}</h1>
+            <span class="hero-sub">${long(this.date)} · Daily Cashbook</span>
+          </div>
+          ${Sky.toggleHtml()}
         </div>
+
+        <div class="sec-head"><h2>What do you need today?</h2><span>Live totals</span></div>
+        <div class="action-grid">
+          <button class="glass-card" onclick="Expenses.screen()">
+            <div class="gc-top"><div class="gc-ico">${ICO.exp()}</div><span class="gc-tag">${d.is_locked ? 'View' : (hasExp ? 'Add more' : 'Tap to add')}</span></div>
+            <div class="gc-info"><small>${t('exp')}</small><b class="gc-big">${fmt(d.total_expenses)}</b><small>${nEnt} ${nEnt == 1 ? 'entry' : 'entries'} ${isToday ? 'today' : 'that day'}</small></div>
+          </button>
+          <button class="glass-card" onclick="Sales.screen()">
+            <div class="gc-top"><div class="gc-ico">${ICO.sales()}</div><span class="gc-tag">${d.is_locked ? 'Closed' : (hasSales ? 'Continue' : 'Due')}</span></div>
+            <div class="gc-info"><small>${t('sales')}</small><b class="gc-big">${fmt(d.pos_cash_sale)}</b><small>${d.is_locked ? 'Closed · C/F ' + fmt(d.cf_amount) : (hasSales ? 'In progress' : 'Pending close')}</small></div>
+          </button>
+          <button class="glass-card" onclick="History.screen()">
+            <div class="gc-top"><div class="gc-ico">${ICO.hist()}</div><span class="gc-tag">View</span></div>
+            <div class="gc-info"><small>History</small><b class="gc-big gc-sm">Last 30 days</b><small>Audit &amp; daily timeline</small></div>
+          </button>
+          <button class="glass-card" onclick="Admin.screen()">
+            <div class="gc-top"><div class="gc-ico">${ICO.set()}</div><span class="gc-tag">Configure</span></div>
+            <div class="gc-info"><small>${t('set')}</small><b class="gc-big gc-sm">${esc(this.S.region)} Branch</b><small>Theme, sync &amp; admin</small></div>
+          </button>
+        </div>
+
+        ${todayCard}
 
         ${d.is_locked ? `<div class="lock-banner">${ICO.lock()} <span>${t('locked')}</span></div>` : ''}
 
-        <h2 style="margin:18px 0 10px">What do you need today?</h2>
-        <div class="action-grid">
-          <button class="glass-card" onclick="Expenses.screen()">
-            <div class="gc-ico">${ICO.exp()}</div>
-            <div class="gc-info">
-              <b>${t('exp')}</b>
-              <small>${t('today')}: ${fmt(d.total_expenses)}</small>
-            </div>
-          </button>
-          <button class="glass-card" onclick="Sales.screen()">
-            <div class="gc-ico">${ICO.sales()}</div>
-            <div class="gc-info">
-              <b>${t('sales')}</b>
-              <small>${t('cf')}: ${fmt(d.cf_amount)}</small>
-            </div>
-          </button>
-          <button class="glass-card" onclick="History.screen()">
-            <div class="gc-ico">${ICO.hist()}</div>
-            <div class="gc-info">
-              <b>History</b>
-              <small>Last 7 days</small>
-            </div>
-          </button>
-          <button class="glass-card" onclick="Admin.screen()">
-            <div class="gc-ico">${ICO.set()}</div>
-            <div class="gc-info">
-              <b>${t('set')}</b>
-              <small>${t('setSub')}</small>
-            </div>
-          </button>
+        <div class="strip-head">
+          <span class="strip-month" id="stripMonth">${DateStrip.month(this.date)}</span>
+          <button class="strip-today" onclick="DateStrip.today()">Today</button>
+        </div>
+        <div class="date-strip" id="dstrip">
+          ${days.map(x => {
+            const L = locked.has(x);
+            return `<button class="dbtn${x == this.date ? ' on' : ''}${x == td ? ' is-today' : ''}${saved.has(x) && !L ? ' saved' : ''}" data-d="${x}" ${L ? 'disabled' : ''} onclick="DateStrip.pick('${x}')">
+              <small>${wd(x)}</small><b>${dn(x)}</b><span>${L ? '🔒' : '•'}</span>
+            </button>`;
+          }).join('')}
         </div>
 
         ${d.is_locked ? Notify.box() : ''}
@@ -253,12 +349,13 @@ const Auth = {
       </aside>
     </div>`);
 
+    DateStrip.init();
     if (pend) this.syncPending();
   },
   async syncPending() {
     if (!this.S) return false;
     try {
-      const h = await DB.rpc('get_history', { p_branch: this.S.branch_code, p_pass: this.pass, p_days: 7 });
+      const h = await DB.rpc('get_history', { p_branch: this.S.branch_code, p_pass: this.pass, p_days: 31 });
       const p = h.filter(r => !r.synced_to_sheet);
       if (!p.length) return true;
       const ok = await Sales.sync(p.reverse());

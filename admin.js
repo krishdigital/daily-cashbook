@@ -19,6 +19,7 @@ const Admin = {
         <h2>${t('look')}</h2>${Settings.seg('mode', [['light', t('light')], ['dark', t('dark')], ['system', t('system')]])}
         <h2>${t('size')}</h2>${Settings.seg('size', [['normal', t('normal')], ['large', t('large')], ['xl', t('xl')]])}
         <h2>${t('sound')}</h2>${Settings.seg('sound', [['on', 'On'], ['off', 'Off']])}
+        <h2>Vibration (scroll &amp; taps)</h2>${Settings.seg('haptic', [['on', 'On'], ['off', 'Off']])}
         <h2>Light effects</h2>${Settings.seg('fx', [['off', 'Off'], ['soft', 'Soft'], ['show', 'Show']])}
       </div>
       <div class="card-solid" style="margin-bottom:14px">
