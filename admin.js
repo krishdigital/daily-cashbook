@@ -83,4 +83,67 @@ const Admin = {
   bfAsk() {
     const pd = this.cur.prev_date, o = document.createElement('div');
     o.id = 'ov2'; o.style.cssText = 'position:fixed;inset:0;background:rgba(10,18,32,.78);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px';
-    o.innerHTML = `<div class="ovcard"><h2>Change B/F?</h2><p>B/F is the previous day's C/F, so it cannot be edited on this day.</p>\n    <p>${pd ? `To change it, go to the previous day (<b>${dlabel(pd)}</b>) and change its <b>C/F amount</b>.` : 'There is no earlier day for this branch, so you can set the opening B/F here.'}</p>\n    <div class="grid"><button class="btn pri" onclick="Admin.bfGo()">Proceed</button><button class="btn" style="text-align:center" onclick="Admin.bfBack()">Back</button></div></div>`;\n    document.body.appendChild(o);\n  },\n  bfBack() { const o = document.getElementById('ov2'); if (o) o.remove(); },\n  bfGo() {\n    this.bfBack();\n    const pd = this.cur.prev_date;\n    if (pd) return this.editor(this.eb, pd);\n    const v = prompt('Opening B/F amount', this.bf);\n    if (v !== null && v.trim() !== '' && !isNaN(Number(v))) {\n      this.bf = Number(v);\n      $('#bfb').textContent = fmt(this.bf) + ' ✎';\n      this.recalcCF();\n    }\n  },\n  async clearDay(date) {\n    if (!confirm('Clear ALL data for ' + dlabel(date) + '? B/F stays the same. Expenses, sales and notes become empty.')) return;\n    try {\n      const rows = await DB.rpc('admin_clear_day', { p_pass: this.apass, p_branch: this.eb, p_date: date });\n      const sid = await DB.rpc('admin_branch_sheet', { p_branch: this.eb, p_pass: this.apass });\n      const ok = await Sales.sync(rows, sid, this.eb, this.apass);\n      alert(ok ? 'Day cleared. B/F is unchanged.' : 'Day cleared. Sheet sync is pending.');\n      this.editor(this.eb, date);\n    } catch (e) { $('#err').textContent = e.message; }\n  },\n  async unlockDay(date) {\n    try {\n      await DB.rpc('admin_unlock_day', { p_pass: this.apass, p_branch: this.eb, p_date: date });\n      alert('Unlocked. The manager can now enter data and tap Save & sync day to lock it again.');\n      this.editor(this.eb, date);\n    } catch (e) { $('#err').textContent = e.message; }\n  },\n  async save(date) {\n    if (this.cur.id && !confirm(t('confirmUpd'))) return;\n    const exp = {}; document.querySelectorAll('[data-c]').forEach(i => exp[i.dataset.c] = Number(i.value || 0));\n    const bd = {}; document.querySelectorAll('[data-b]').forEach(i => { const v = Number(i.value || 0); if (v > 0) bd[i.dataset.b] = v; });\n    const cash = Number($('#f_cash').value || 0), bdUse = Object.keys(bd).length && Math.abs(Object.values(bd).reduce((a, b) => a + b, 0) - cash) < .005 ? bd : {};\n    try {\n      const n = $('#f_n').value;\n      const rows = await DB.rpc('save_entry', {\n        p_branch: this.eb, p_pass: this.apass, p_date: date, p_bf: this.bf, p_cash: cash, p_breakdown: bdUse,\n        p_card: Number($('#f_card').value || 0), p_pickme: Number($('#f_pm').value || 0), p_exp: exp,\n        p_recalc: $('#rc').checked, p_lock: $('#lk').checked, p_cash_out: n === '' ? null : Number(n),\n        p_exp_note: this.cur.exp_note ?? null, p_sales_note: this.cur.sales_note ?? null\n      });\n      const sid = await DB.rpc('admin_branch_sheet', { p_branch: this.eb, p_pass: this.apass });\n      const ok = await Sales.sync(rows, sid, this.eb, this.apass);\n      alert(ok ? t('savedSynced') : t('savedPending'));\n      this.editor(this.eb, date);\n    } catch (e) { $('#err').textContent = e.message; }\n  },\n  async cats() {\n    Lang.redraw = () => Admin.cats();\n    const all = await DB.categories(true);\n    view(`<div class="top"><h1>${t('categories')}</h1><button class="btn" style="width:auto" onclick="Admin.screen()">${t('back')}</button></div>\n    <div class="card-solid">${all.map(c => `<div class="row"><input id="n${c.id}" value="${esc(c.name)}"><button class="btn" style="width:110px;text-align:center" onclick="Admin.catSave(${c.id},${!c.is_active})">${c.is_active ? t('hide') : t('showC')}</button>\n    <button class="btn pri" style="width:96px" onclick="Admin.catSave(${c.id},${c.is_active})">${t('save')}</button></div>`).join('')}\n    <h2>${t('addCat')}</h2><input id="nn" placeholder="${t('addCatPh')}"><button class="btn pri" onclick="Admin.catAdd()">${t('addCat')}</button></div>`);\n  },\n  async catSave(id, act) { await DB.rpc('admin_category', { p_pass: this.apass, p_id: id, p_name: $('#n' + id).value, p_active: act }); Auth.cats = await DB.categories(); this.cats(); },\n  async catAdd() { const n = $('#nn').value.trim(); if (!n) return; await DB.rpc('admin_category', { p_pass: this.apass, p_id: null, p_name: n, p_active: true }); Auth.cats = await DB.categories(); this.cats(); }\n};\n
+    o.innerHTML = `<div class="ovcard"><h2>Change B/F?</h2><p>B/F is the previous day's C/F, so it cannot be edited on this day.</p>
+    <p>${pd ? `To change it, go to the previous day (<b>${dlabel(pd)}</b>) and change its <b>C/F amount</b>.` : 'There is no earlier day for this branch, so you can set the opening B/F here.'}</p>
+    <div class="grid"><button class="btn pri" onclick="Admin.bfGo()">Proceed</button><button class="btn" style="text-align:center" onclick="Admin.bfBack()">Back</button></div></div>`;
+    document.body.appendChild(o);
+  },
+  bfBack() { const o = document.getElementById('ov2'); if (o) o.remove(); },
+  bfGo() {
+    this.bfBack();
+    const pd = this.cur.prev_date;
+    if (pd) return this.editor(this.eb, pd);
+    const v = prompt('Opening B/F amount', this.bf);
+    if (v !== null && v.trim() !== '' && !isNaN(Number(v))) {
+      this.bf = Number(v);
+      $('#bfb').textContent = fmt(this.bf) + ' ✎';
+      this.recalcCF();
+    }
+  },
+  async clearDay(date) {
+    if (!confirm('Clear ALL data for ' + dlabel(date) + '? B/F stays the same. Expenses, sales and notes become empty.')) return;
+    try {
+      const rows = await DB.rpc('admin_clear_day', { p_pass: this.apass, p_branch: this.eb, p_date: date });
+      const sid = await DB.rpc('admin_branch_sheet', { p_branch: this.eb, p_pass: this.apass });
+      const ok = await Sales.sync(rows, sid, this.eb, this.apass);
+      alert(ok ? 'Day cleared. B/F is unchanged.' : 'Day cleared. Sheet sync is pending.');
+      this.editor(this.eb, date);
+    } catch (e) { $('#err').textContent = e.message; }
+  },
+  async unlockDay(date) {
+    try {
+      await DB.rpc('admin_unlock_day', { p_pass: this.apass, p_branch: this.eb, p_date: date });
+      alert('Unlocked. The manager can now enter data and tap Save & sync day to lock it again.');
+      this.editor(this.eb, date);
+    } catch (e) { $('#err').textContent = e.message; }
+  },
+  async save(date) {
+    if (this.cur.id && !confirm(t('confirmUpd'))) return;
+    const exp = {}; document.querySelectorAll('[data-c]').forEach(i => exp[i.dataset.c] = Number(i.value || 0));
+    const bd = {}; document.querySelectorAll('[data-b]').forEach(i => { const v = Number(i.value || 0); if (v > 0) bd[i.dataset.b] = v; });
+    const cash = Number($('#f_cash').value || 0), bdUse = Object.keys(bd).length && Math.abs(Object.values(bd).reduce((a, b) => a + b, 0) - cash) < .005 ? bd : {};
+    try {
+      const n = $('#f_n').value;
+      const rows = await DB.rpc('save_entry', {
+        p_branch: this.eb, p_pass: this.apass, p_date: date, p_bf: this.bf, p_cash: cash, p_breakdown: bdUse,
+        p_card: Number($('#f_card').value || 0), p_pickme: Number($('#f_pm').value || 0), p_exp: exp,
+        p_recalc: $('#rc').checked, p_lock: $('#lk').checked, p_cash_out: n === '' ? null : Number(n),
+        p_exp_note: this.cur.exp_note ?? null, p_sales_note: this.cur.sales_note ?? null
+      });
+      const sid = await DB.rpc('admin_branch_sheet', { p_branch: this.eb, p_pass: this.apass });
+      const ok = await Sales.sync(rows, sid, this.eb, this.apass);
+      alert(ok ? t('savedSynced') : t('savedPending'));
+      this.editor(this.eb, date);
+    } catch (e) { $('#err').textContent = e.message; }
+  },
+  async cats() {
+    Lang.redraw = () => Admin.cats();
+    const all = await DB.categories(true);
+    view(`<div class="top"><h1>${t('categories')}</h1><button class="btn" style="width:auto" onclick="Admin.screen()">${t('back')}</button></div>
+    <div class="card-solid">${all.map(c => `<div class="row"><input id="n${c.id}" value="${esc(c.name)}"><button class="btn" style="width:110px;text-align:center" onclick="Admin.catSave(${c.id},${!c.is_active})">${c.is_active ? t('hide') : t('showC')}</button>
+    <button class="btn pri" style="width:96px" onclick="Admin.catSave(${c.id},${c.is_active})">${t('save')}</button></div>`).join('')}
+    <h2>${t('addCat')}</h2><input id="nn" placeholder="${t('addCatPh')}"><button class="btn pri" onclick="Admin.catAdd()">${t('addCat')}</button></div>`);
+  },
+  async catSave(id, act) { await DB.rpc('admin_category', { p_pass: this.apass, p_id: id, p_name: $('#n' + id).value, p_active: act }); Auth.cats = await DB.categories(); this.cats(); },
+  async catAdd() { const n = $('#nn').value.trim(); if (!n) return; await DB.rpc('admin_category', { p_pass: this.apass, p_id: null, p_name: n, p_active: true }); Auth.cats = await DB.categories(); this.cats(); }
+};
