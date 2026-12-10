@@ -4,7 +4,7 @@ const Season={rows:[],key:null,
  async load(){try{this.rows=await DB.get('seasons?select=*&is_active=eq.true')}catch(e){this.rows=[]}this.key=null},
  hit(r,d){if(!r.yearly)return r.start_date<=d&&d<=r.end_date;const m=d.slice(5),s=r.start_date.slice(5),e=r.end_date.slice(5);return s<=e?(m>=s&&m<=e):(m>=s||m<=e)},
  len(r){if(!r.yearly)return(Date.parse(r.end_date)-Date.parse(r.start_date))/864e5+1;const D=x=>Date.UTC(2001,+x.slice(5,7)-1,+x.slice(8,10)),a=D(r.start_date),b=D(r.end_date);return(b>=a?(b-a)/864e5:(b-a)/864e5+365)+1},
- cur(){const d=Sky.dateStr(),hits=this.rows.filter(r=>this.hit(r,d)),fest=hits.filter(r=>r.effect!='rain'&&r.effect!='drizzle');
+ cur(){if((Settings.s.festivals||'on')==='off')return null;const d=Sky.dateStr(),hits=this.rows.filter(r=>this.hit(r,d)),fest=hits.filter(r=>r.effect!='rain'&&r.effect!='drizzle');
   return(fest.length?fest:hits).sort((a,b)=>this.len(a)-this.len(b)||b.id-a.id)[0]||null},
  draw(el){const c=this.cur(),key=c?c.id+c.effect+(c.calm?'c':''):'';if(key===this.key)return;this.key=key;const b=el.querySelector('.season');if(b)b.innerHTML=c?this.html(c.effect,c.calm):''},
  html(e,calm){const R=(i,k)=>((i*k*9301+49297)%233280)/233280,n=(c,f)=>[...Array(c)].map((_,i)=>f(i)).join(''),L=i=>(R(i,3)*92+2).toFixed(1);
@@ -32,15 +32,16 @@ const Season={rows:[],key:null,
 Object.assign(Admin,{
  async seasons(){Lang.redraw=null;const rows=await DB.get('seasons?select=*&order=start_date'),fx=k=>(SEA_FX.find(x=>x[0]==k)||[0,k])[1];
   view(this.bar('Seasons & festivals')+`<button class="btn pri" onclick="Admin.seasonEdit(null)">+ Add season or festival</button><p style="color:var(--mute)">The shortest matching event wins. Monsoon rain only shows when no festival applies.</p>`
-   +rows.map(r=>`<div class="row" style="align-items:flex-start"><span><b>${esc(r.name)}</b>${r.is_active?'':' <small>(off)</small>'}<br><small style="color:var(--mute)">${r.yearly?'every year ':''}${r.start_date.slice(r.yearly?5:0)}${r.end_date!=r.start_date?' to '+r.end_date.slice(r.yearly?5:0):''} · ${fx(r.effect)}${r.calm?' · calm':''}</small></span><button class="btn" style="width:90px;text-align:center" onclick="Admin.seasonEdit(${r.id})">Edit</button></div>`).join(''),true)},
+   +rows.map(r=>`<div class="row" style="align-items:flex-start"><span><b>${esc(r.name)}</b>${r.is_active?'':' <small>(off)</small>'}<br><small style="color:var(--mute)">${r.yearly?'every year ':''}${r.start_date.slice(r.yearly?5:0)}${r.end_date!=r.start_date?' to '+r.end_date.slice(r.yearly?5:0):''} · ${fx(r.effect)}${r.calm?' · calm':''}</small></span><span style="display:flex;flex-direction:column;gap:6px"><button class="btn" style="width:100px;min-height:42px;text-align:center" onclick="Admin.seasonEdit(${r.id})">Edit</button><button class="btn" style="width:100px;min-height:42px;text-align:center;padding:6px" onclick="Admin.seasonToggle(${r.id})">${r.is_active?'Turn off':'Turn on'}</button></span></div>`).join(''),true)},
  async seasonEdit(id){const rows=id?await DB.get('seasons?select=*&id=eq.'+id):[],r=rows[0]||{name:'',effect:'sparkle',start_date:Auth.date,end_date:Auth.date,yearly:false,calm:false,greeting:'',is_active:true},ck=v=>v?'checked':'';
-  view(this.bar(id?'Edit season':'New season')+`<label>Name</label><input id="sn" value="${esc(r.name)}"><label>Look</label><select id="sf">${SEA_FX.map(x=>`<option value="${x[0]}" ${x[0]==r.effect?'selected':''}>${x[1]}</option>`).join('')}</select>
+  view(this.bar(id?'Edit season':'New season','Admin.seasons()')+`<label>Name</label><input id="sn" value="${esc(r.name)}"><label>Look</label><select id="sf">${SEA_FX.map(x=>`<option value="${x[0]}" ${x[0]==r.effect?'selected':''}>${x[1]}</option>`).join('')}</select>
   <label>Start date</label><input type="date" id="ss" value="${r.start_date}"><label>End date</label><input type="date" id="se" value="${r.end_date}">
   <label>Greeting on the home screen (optional)</label><input id="sg" value="${esc(r.greeting||'')}">
   <label><input type="checkbox" id="sy" style="width:auto;min-height:0" ${ck(r.yearly)}> Repeats every year (same dates)</label>
   <label><input type="checkbox" id="sc" style="width:auto;min-height:0" ${ck(r.calm)}> Calm day (no fireworks, sparkles or hearts)</label>
   <label><input type="checkbox" id="sa" style="width:auto;min-height:0" ${ck(r.is_active)}> Active</label>
   <p class="err" id="err"></p><button class="btn pri" onclick="Admin.seasonSave(${id||'null'})">Save</button>`)},
+ async seasonToggle(id){try{const r=(await DB.get('seasons?select=*&id=eq.'+id))[0];await DB.rpc('admin_season',{p_pass:this.apass,p_id:id,p_name:r.name,p_effect:r.effect,p_start:r.start_date,p_end:r.end_date,p_yearly:r.yearly,p_calm:r.calm,p_greeting:r.greeting||'',p_active:!r.is_active});await Season.load();Sky.render();FX.toast(r.is_active?'Turned off':'Turned on');this.seasons()}catch(e){alert(e.message)}},
  async seasonSave(id){try{await DB.rpc('admin_season',{p_pass:this.apass,p_id:id,p_name:$('#sn').value,p_effect:$('#sf').value,p_start:$('#ss').value,p_end:$('#se').value,p_yearly:$('#sy').checked,p_calm:$('#sc').checked,p_greeting:$('#sg').value,p_active:$('#sa').checked});
    await Season.load();Sky.render();FX.toast('Saved ✓');this.seasons()}catch(e){$('#err').textContent=e.message}}});
 (()=>{const s=document.createElement('style');s.textContent=`

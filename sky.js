@@ -60,7 +60,14 @@ const Sky = {
     const th = 2 * Math.PI * (p < .5 ? p : 1 - p), c = Math.cos(th), rx = (50 * Math.abs(c)).toFixed(1), fill = gold ? '#ffe08a' : '#f6f1d8';
     return `<svg viewBox="0 0 100 100" style="${p >= .5 ? 'transform:scaleX(-1)' : ''}"><circle cx="50" cy="50" r="49" fill="rgba(255,255,255,${dark ? .12 : .35})" stroke="rgba(120,120,170,.35)" stroke-width="2"/><path d="M50 0A50 50 0 0 1 50 100A${rx} 50 0 0 ${c > 0 ? 0 : 1} 50 0Z" fill="${fill}"/></svg>`;
   },
-  arc(t) { return { x: Math.max(-6, Math.min(106, t * 100)), y: 74 - 46 * Math.sin(Math.PI * Math.min(1, Math.max(0, t))) }; },
+  mobile() { return window.innerWidth < 1024; },
+  // Desktop keeps its original arc. On phones the sky fills the whole screen: the sun climbs to the
+  // middle and the moon to the top, and both sink BEHIND the hills at the bottom when they rise/set.
+  arc(t, top) {
+    const s = Math.sin(Math.PI * Math.min(1, Math.max(0, t)));
+    if (!this.mobile()) return { x: Math.max(-6, Math.min(106, t * 100)), y: 74 - 46 * s };
+    return { x: Math.max(2, Math.min(98, 6 + t * 88)), y: 90 - (90 - top) * s };
+  },
   fade(t) { return Math.max(0, Math.min(1, (t + .08) / .08, (1.08 - t) / .08)); },
   night(h) { return h >= 19.3 || h <= 4.9 ? 1 : h <= 5.8 ? (5.8 - h) / .9 : h >= 18.4 ? (h - 18.4) / .9 : 0; },
   regionType() {
@@ -149,19 +156,24 @@ const Sky = {
     const mp = poya ? .5 : this.moonPhase(this.now());
     return {
       h, dark, a, b, n,
-      sun: { ...this.arc(sT), o: this.fade(sT) * (dark ? .9 : 1), c: sc },
-      moon: { ...this.arc(mT), o: mT >= 0 && mT <= 1 ? this.fade(mT) * .95 : 0, svg: this.moonSvg(mp, poya, dark), poya },
+      sun: { ...this.arc(sT, 40), o: this.fade(sT) * (dark ? .9 : 1), c: sc },
+      moon: { ...this.arc(mT, 11), o: mT >= 0 && mT <= 1 ? this.fade(mT) * .95 : 0, svg: this.moonSvg(mp, poya, dark), poya },
       stars: n * (dark ? 1 : .25),
       clouds: (1 - n) * (dark ? .25 : .8)
     };
   },
   render() {
     if (!this.el) return;
+    if (typeof Winter !== 'undefined') Winter.update();
     const f = this.fx();
     this.el.className = (f == 'off' ? 'off' : '') + (f == 'show' ? ' show' : '') + (this.isHero ? ' hero' : ' compact') + (this.el.className.includes('live') ? ' live' : '');
     if (f == 'off') return;
     const s = this.calc();
     this.el.style.cssText = `--sa:${s.a};--sb:${s.b}`;
+    // light mode + dark sky (evening): text that sits directly on the sky turns white
+    const lum = h => { const p = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); return (0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2]) / 255; };
+    const root = document.documentElement.style;
+    if (!s.dark && (lum(s.a) + lum(s.b)) / 2 < .45) root.setProperty('--sky-ink', '#ffffff'); else root.removeProperty('--sky-ink');
     const q = x => this.el.querySelector(x);
     const sun = q('.sun'), moon = q('.moon');
     sun.style.cssText = `left:${s.sun.x}%;top:${s.sun.y}%;opacity:${s.sun.o};--c:${s.sun.c};--g:${s.sun.c}73`;
@@ -232,6 +244,7 @@ const Sky = {
     this.sync().then(() => this.render());
     if (typeof Season !== 'undefined') Season.load().then(() => this.render());
     setInterval(() => this.render(), 60000);
+    let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => this.render(), 150); });
     setInterval(() => { this.sync(); if (typeof Season !== 'undefined') Season.load(); }, 600000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) this.sync().then(() => this.render()); });
     if (window.matchMedia) try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => this.render()); } catch (e) {}
@@ -246,7 +259,7 @@ Object.assign(Admin, {
     const h = Sky.pv ?? Sky.hour(), d = Sky.dark();
     const b = (l, v) => `<button class="btn" style="text-align:center" onclick="Sky.preview(${v})">${l}</button>`;
     Sky.pv = h;
-    view(`<div class="hero-screen"><div class="top"><h1>Preview looks</h1><button class="btn" style="width:auto" onclick="Sky.preview(null);Sky.pd=null;Admin.screen()">${t('back')}</button></div>
+    view(`<div class="hero-screen"><div class="top"><h1>Preview looks</h1><button class="btn" style="width:auto" onclick="Sky.preview(null);Sky.pd=null;Admin.up()">${t('back')}</button></div>
     <div class="card-solid" style="margin-top:140px">
       <p id="pvl" style="font-weight:600;margin-top:0"></p>
       <input type="range" min="0" max="23.75" step="0.25" value="${h}" oninput="Sky.preview(+this.value)">

@@ -1,5 +1,5 @@
 Object.assign(Admin,{
- bar(title){return `<div class="top"><h1>${title}</h1><button class="btn" style="width:auto" onclick="Admin.screen()">${t('back')}</button></div>`},
+ bar(title,back){return `<div class="top"><h1>${title}</h1><button class="btn" style="width:auto" onclick="${back||'Admin.up()'}">${t('back')}</button></div>`},
  async dash(date=Auth.date){Lang.redraw=()=>Admin.dash(date);
   const rows=await DB.rpc('admin_dashboard',{p_pass:this.apass,p_date:date}),S=(a,k)=>a.reduce((s,r)=>s+Number(r[k]),0),pend=rows.filter(r=>!r.locked);
   const regs=[...new Set(rows.map(r=>r.region))];

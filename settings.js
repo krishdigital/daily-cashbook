@@ -7,6 +7,9 @@ const Settings = {
       sound: 'on',
       haptic: 'on',
       fx: 'soft',
+      festivals: 'on',
+      xmas: 'auto',
+      snowcaps: 'on',
       ...JSON.parse(localStorage.getItem('cb_set') || '{}')
     };
     // one-time reset to the new orange look

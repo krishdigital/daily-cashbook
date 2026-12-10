@@ -1,6 +1,7 @@
 const Admin = {
   ok: false, apass: null,
   screen() {
+    this.inDev = false;
     Lang.redraw = () => Admin.screen();
     Auth.renderNav('set');
     const col = {
@@ -26,18 +27,16 @@ const Admin = {
         <h2 style="margin-top:0">Support</h2>${Support.btn()}
       </div>
       <div class="card-solid">
-        <h2 style="margin-top:0">${t('admin')}</h2>
+        <div class="top" style="margin-bottom:8px"><h2 style="margin:0">${t('admin')}</h2>${this.ok ? '<button class="btn" style="width:auto;min-height:40px;padding:6px 14px" onclick="Admin.lock()">🔒 Lock admin</button>' : ''}</div>
         ${this.ok ? '<div id="usage" style="margin-bottom:14px"></div>' : ''}
         ${this.ok ? `<div class="grid">
           <button class="btn" onclick="Admin.dash()">${t('dash')}</button>
-          <button class="btn" onclick="Admin.preview()">Preview looks</button>
-          <button class="btn" onclick="Admin.seasons()">Seasons &amp; festivals</button>
           <button class="btn" onclick="Admin.editor()">${t('editEntries')}</button>
           <button class="btn" onclick="Admin.cats()">${t('manageCats')}</button>
           <button class="btn" onclick="Admin.scats()">Manage sales categories</button>
           <button class="btn" onclick="Admin.audit()">${t('audit')}</button>
           <button class="btn" onclick="Admin.exportUi()">${t('exportCsv')}</button>
-          <button class="btn" onclick="Admin.passUi()">${t('passcodes')}</button>
+          <button class="btn" onclick="Admin.dev()">🛠 Developer edits</button>
         </div>` : `<input id="ap" type="password" placeholder="${t('adminPass')}"><p class="err" id="err"></p><button class="btn pri" onclick="Admin.login()">${t('adminLogin')}</button>`}
       </div>
     </div>`);

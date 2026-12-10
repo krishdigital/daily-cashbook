@@ -14,16 +14,17 @@ body {
 #sky {
   position: fixed;
   left: 0; right: 0; top: 0;
-  height: 280px;
+  height: 100vh;
+  height: 100dvh;
   z-index: -1;
   pointer-events: none;
   overflow: hidden;
   background: linear-gradient(180deg, var(--sa, #5ea8e6), var(--sb, #bce0fd));
   transition: height .45s ease, opacity .45s ease;
 }
-#sky.compact { height: 140px; opacity: 0.45; }
+#sky.compact { opacity: 0.55; }
 #sky.off { display: none; }
-#sky .landscape-wrap { position: absolute; left: 0; right: 0; bottom: -2px; height: 155px; }
+#sky .landscape-wrap { position: absolute; left: 0; right: 0; bottom: -2px; height: clamp(150px, 24vh, 230px); }
 #sky .landscape-svg { width: 100%; height: 100%; display: block; }
 #sky .sun, #sky .moon { position: absolute; transform: translate(-50%, -50%); transition: opacity .8s; }
 #sky .sun {
@@ -388,3 +389,7 @@ input, select {
 .nav-btn.nav-out { display: none; }
 @media (min-width: 1024px) { .nav-btn.nav-out { display: flex; } }
 .gc-info .gc-sm { font-size: 1.02rem; }
+
+/* text that sits directly on the sky (turns white when the light-mode sky is dark) */
+.sec-head h2, .sec-head span, .strip-month { color: var(--sky-ink, var(--ink)); }
+.foot { color: var(--sky-ink, var(--mute)); }
