@@ -41,8 +41,8 @@
   <script src="seasons.js"></script>
   <script src="extras.js"></script>
   <script>
-    Sky.start();
-    Auth.start();
+    try { if (typeof Sky !== 'undefined') Sky.start(); } catch (e) { console.error(e); }
+    try { if (typeof Auth !== 'undefined') Auth.start(); } catch (e) { console.error(e); }
   </script>
 </body>
 </html>
