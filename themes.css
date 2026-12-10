@@ -1,6 +1,66 @@
-:root{--bg:#eef1f5;--card:#fff;--ink:#16233a;--mute:#66728a;--line:#d9dfe9;--accent:#1f3a68;--on:#fff;--good:#0d7a55;--fs:16px}
-[data-accent=emerald]{--accent:#0d7a55}[data-accent=amber]{--accent:#b36b00}[data-accent=burgundy]{--accent:#7d1f3a}[data-accent=slate]{--accent:#4a5568}
-[data-size=large]{--fs:18px}[data-size=xl]{--fs:20.5px}
-[data-mode=dark]{--bg:#0f1624;--card:#18223a;--ink:#e8edf6;--mute:#93a0b8;--line:#2b3753;--good:#3ecf9a}
-@media(prefers-color-scheme:dark){[data-mode=system]{--bg:#0f1624;--card:#18223a;--ink:#e8edf6;--mute:#93a0b8;--line:#2b3753;--good:#3ecf9a}}
-html{font-size:var(--fs)}
+/* Default: Warm Orange accent + soft rounded typography */
+:root {
+  --bg: #f4f5f8;
+  --card: #ffffff;
+  --card-glass: rgba(255, 255, 255, 0.78);
+  --card-border: rgba(255, 255, 255, 0.85);
+  --ink: #171c26;
+  --mute: #656f82;
+  --line: #e2e6ef;
+  --accent: #ff6b2c;
+  --accent-soft: rgba(255, 107, 44, 0.14);
+  --on: #ffffff;
+  --good: #109e69;
+  --bad: #dc3545;
+  --nav-bg: #171c26;
+  --nav-ink: #9aa3b2;
+  --shadow: 0 10px 28px rgba(18, 24, 38, 0.08);
+  --shadow-lg: 0 16px 38px rgba(18, 24, 38, 0.14);
+  --r-xl: 24px;
+  --r-lg: 18px;
+  --r-md: 14px;
+  --fs: 16px;
+}
+
+[data-accent=navy] { --accent: #1f3a68; --accent-soft: rgba(31, 58, 104, 0.14); }
+[data-accent=emerald] { --accent: #0d7a55; --accent-soft: rgba(13, 122, 85, 0.14); }
+[data-accent=amber] { --accent: #c97700; --accent-soft: rgba(201, 119, 0, 0.14); }
+[data-accent=burgundy] { --accent: #8c2240; --accent-soft: rgba(140, 34, 64, 0.14); }
+[data-accent=slate] { --accent: #4a5568; --accent-soft: rgba(74, 85, 104, 0.14); }
+
+[data-size=large] { --fs: 18px; }
+[data-size=xl] { --fs: 20px; }
+
+[data-mode=dark] {
+  --bg: #0f131c;
+  --card: #181e2c;
+  --card-glass: rgba(24, 30, 44, 0.72);
+  --card-border: rgba(255, 255, 255, 0.09);
+  --ink: #f1f4f9;
+  --mute: #949eb0;
+  --line: #283145;
+  --good: #34d399;
+  --bad: #f87171;
+  --nav-bg: #141925;
+  --shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 18px 42px rgba(0, 0, 0, 0.48);
+}
+
+@media (prefers-color-scheme: dark) {
+  [data-mode=system] {
+    --bg: #0f131c;
+    --card: #181e2c;
+    --card-glass: rgba(24, 30, 44, 0.72);
+    --card-border: rgba(255, 255, 255, 0.09);
+    --ink: #f1f4f9;
+    --mute: #949eb0;
+    --line: #283145;
+    --good: #34d399;
+    --bad: #f87171;
+    --nav-bg: #141925;
+    --shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    --shadow-lg: 0 18px 42px rgba(0, 0, 0, 0.48);
+  }
+}
+
+html { font-size: var(--fs); }
