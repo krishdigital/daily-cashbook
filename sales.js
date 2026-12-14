@@ -86,7 +86,8 @@ const Sales = {
         p_lock: true, p_cash_out: this.o, p_exp_note: d.exp_note ?? null,
         p_sales_note: $('#sn').value
       });
-      const ok = await this.sync(rows);
+      let ok = await this.sync(rows);
+      if (ok) ok = await Auth.resyncAfter(Auth.date);
       if (!ok) alert(t('pendMsg') + (Sheets.lastError ? '\n\nReason: ' + Sheets.lastError : ''));
       Overlay.done(rows[0]);
     } catch (e) {

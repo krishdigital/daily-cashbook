@@ -368,6 +368,17 @@ const Auth = {
       return ok;
     } catch (e) { return false; }
   },
+  // Saving a past date changes the B/F and C/F of every later day, so push those days to the sheet again.
+  async resyncAfter(date, branch, pass, sheetId) {
+    try {
+      const b = branch || this.S.branch_code, p = pass || this.pass, td = this.today || today();
+      if (!date || date >= td) return true;
+      const n = Math.round((Date.parse(td) - Date.parse(date)) / 864e5) + 1;
+      const h = await DB.rpc('get_history', { p_branch: b, p_pass: p, p_days: Math.max(31, n) });
+      const later = (h || []).filter(r => r.entry_date > date).reverse();
+      return later.length ? await Sales.sync(later, sheetId, branch, pass) : true;
+    } catch (e) { return false; }
+  },
   async syncNow() {
     const b = $('#syncbtn');
     if (b) { b.disabled = true; b.textContent = t('syncing'); }

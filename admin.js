@@ -71,7 +71,7 @@ const Admin = {
     <label>C/F</label><input id="f_cf" type="number" step="0.01" oninput="Admin.cfEdit()">
     <label><input type="checkbox" id="lk" style="width:auto;min-height:0" ${e.is_locked ? 'checked' : ''}> ${t('lockDay')}</label>
     <label><input type="checkbox" id="rc" style="width:auto;min-height:0" checked> ${t('recalc')}</label></div>
-    <div><label>${t('exp')}</label>${Auth.cats.map(c => `<div class="row"><span>${esc(c.name)}</span><input style="width:150px" type="number" step="0.01" data-c="${esc(c.name)}" value="${x[c.name] || 0}" oninput="Admin.recalcCF()"></div>`).join('')}<label>POS Sales by category</label>${prow.map(k => `<div class="row"><span>${esc(k)}</span><input style="width:150px" type="number" step="0.01" data-b="${esc(k)}" value="${pb[k] || 0}" oninput="Admin.catSum()"></div>`).join('')}</div></div>
+    <div><label>${t('exp')}</label>${[...Auth.cats, ...Object.keys(x).filter(k => Number(x[k]) && !Auth.cats.some(c => c.name == k)).map(k => ({ name: k }))].map(c => `<div class="row"><span>${esc(c.name)}</span><input style="width:150px" type="number" step="0.01" data-c="${esc(c.name)}" value="${x[c.name] || 0}" oninput="Admin.recalcCF()"></div>`).join('')}<label>POS Sales by category</label>${prow.map(k => `<div class="row"><span>${esc(k)}</span><input style="width:150px" type="number" step="0.01" data-b="${esc(k)}" value="${pb[k] || 0}" oninput="Admin.catSum()"></div>`).join('')}</div></div>
     <p class="err" id="err"></p><button class="btn pri" onclick="Admin.save('${date}')">${t('saveChanges')}</button>
     ${e.id ? `<div class="grid" style="margin-top:10px">${e.is_locked ? `<button class="btn" onclick="Admin.unlockDay('${date}')">🔓 Unlock this day</button>` : ''}<button class="btn" style="color:var(--bad)" onclick="Admin.clearDay('${date}')">🗑 Clear the data (keeps B/F)</button></div>` : ''}</div>`, true);
     this.recalcCF();
@@ -131,7 +131,8 @@ const Admin = {
         p_exp_note: this.cur.exp_note ?? null, p_sales_note: this.cur.sales_note ?? null
       });
       const sid = await DB.rpc('admin_branch_sheet', { p_branch: this.eb, p_pass: this.apass });
-      const ok = await Sales.sync(rows, sid, this.eb, this.apass);
+      let ok = await Sales.sync(rows, sid, this.eb, this.apass);
+      if (ok && $('#rc').checked) ok = await Auth.resyncAfter(date, this.eb, this.apass, sid);
       alert(ok ? t('savedSynced') : t('savedPending'));
       this.editor(this.eb, date);
     } catch (e) { $('#err').textContent = e.message; }
