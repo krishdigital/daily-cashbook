@@ -131,8 +131,7 @@ const Admin = {
         p_exp_note: this.cur.exp_note ?? null, p_sales_note: this.cur.sales_note ?? null
       });
       const sid = await DB.rpc('admin_branch_sheet', { p_branch: this.eb, p_pass: this.apass });
-      let ok = await Sales.sync(rows, sid, this.eb, this.apass);
-      if (ok && $('#rc').checked) ok = await Auth.resyncAfter(date, this.eb, this.apass, sid);
+      const ok = await Sales.sync(rows, sid, this.eb, this.apass);
       alert(ok ? t('savedSynced') : t('savedPending'));
       this.editor(this.eb, date);
     } catch (e) { $('#err').textContent = e.message; }
