@@ -1,0 +1,31 @@
+# Pushes apps-script/ to Google Apps Script and updates the EXISTING web-app deployment (the /exec URL does not change).
+# Needs 3 repository secrets: CLASPRC_JSON, SCRIPT_ID, DEPLOYMENT_ID. Without them the job is skipped.
+name: Deploy Apps Script
+on:
+  push:
+    branches: [main]
+    paths: ['apps-script/**']
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      HAS_SECRETS: ${{ secrets.CLASPRC_JSON != '' && secrets.SCRIPT_ID != '' && secrets.DEPLOYMENT_ID != '' }}
+    steps:
+      - uses: actions/checkout@v4
+        if: env.HAS_SECRETS == 'true'
+      - name: Push and redeploy
+        if: env.HAS_SECRETS == 'true'
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          SCRIPT_ID: ${{ secrets.SCRIPT_ID }}
+          DEPLOYMENT_ID: ${{ secrets.DEPLOYMENT_ID }}
+        run: |
+          printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+          cd apps-script
+          printf '{"scriptId":"%s","rootDir":"."}' "$SCRIPT_ID" > .clasp.json
+          npx -y @google/clasp@2.4.2 push -f
+          npx -y @google/clasp@2.4.2 deploy -i "$DEPLOYMENT_ID" -d "GitHub ${GITHUB_SHA::7}"
+      - name: Secrets missing
+        if: env.HAS_SECRETS != 'true'
+        run: echo "Skipped - add CLASPRC_JSON, SCRIPT_ID and DEPLOYMENT_ID in Settings > Secrets and variables > Actions."
